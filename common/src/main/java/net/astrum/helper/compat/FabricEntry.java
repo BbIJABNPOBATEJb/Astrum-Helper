@@ -53,6 +53,22 @@ public class FabricEntry extends BasePlatform implements ClientModInitializer {
     }
 
     @Override
+    protected boolean modLoaded(String id) {
+        return FabricLoader.getInstance().isModLoaded(id);
+    }
+
+    @Override
+    protected String modOf(String className) {
+        String path = className.replace('.', '/') + ".class";
+        for (ModContainer m : FabricLoader.getInstance().getAllMods()) {
+            String id = m.getMetadata().getId();
+            if (id.equals("java") || id.equals("minecraft") || id.equals(Helper.ID) || id.startsWith("fabric")) continue;
+            if (m.findPath(path).isPresent()) return id;
+        }
+        return null;
+    }
+
+    @Override
     protected void mods(Map<String, String> out) {
         for (ModContainer m : FabricLoader.getInstance().getAllMods()) {
             String id = m.getMetadata().getId();

@@ -16,7 +16,7 @@ public final class LogExcerpt {
     private static final Pattern INFO_KEEP = Pattern.compile("^(Connecting to |Reloading ResourceManager|Caught error loading|Client disconnected|"
             + "Pack \\d+ |Downloading |Failed |Stopping!|Backend library|LWJGL Version|Using framebuffer|Resource pack |"
             + "Deleted |Recover|Disconnecting)");
-    private static final Pattern NOISE = Pattern.compile("^(Missing texture|Unable to (load|resolve)|Couldn't parse item model|Invalid path in pack|Error loading class|"
+    private static final Pattern NOISE = Pattern.compile("^(Duplicate sprite|Missing texture|Unable to (load|resolve)|Couldn't parse item model|Invalid path in pack|Error loading class|"
             + "Failed to load builder|Received passengers|Received packet for unknown (team|scoreboard)|Not all defined tags|Missing (block )?model|Missing sprite|"
             + "File .* does not exist, but is|Could not decode textures|Couldn't find glyph|Method overwrite conflict|@Mixin target|Reference map|"
             + "Ignoring (player info|chat session)|Failed to (validate profile|retrieve profile|fetch Realms)|Couldn't connect to realms|\\[EMF]|\\[ETF]|Force-disabling mixin|"

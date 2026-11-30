@@ -31,4 +31,28 @@ public final class Env {
     public Sanitizer.Identity identity;
     public String account = "";
     public boolean test;
+    private java.util.function.Supplier<Extras> source = Extras::new;
+    private Extras extras;
+
+    public void extras(java.util.function.Supplier<Extras> from) {
+        source = from;
+    }
+
+    /** Подробности о паках и модах: первый вызов читает их (доли секунды), поэтому звать в фоне. */
+    public synchronized Extras extras() {
+        if (extras == null) {
+            try {
+                extras = source.get();
+            } catch (Throwable t) {
+                System.err.println("[AstrumHelper] паки и моды не прочитались: " + t);
+                extras = new Extras();
+            }
+        }
+        return extras;
+    }
+
+    /** Если уже прочитаны; иначе {@code null}. */
+    public Extras extrasIfReady() {
+        return extras;
+    }
 }

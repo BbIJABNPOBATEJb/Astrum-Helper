@@ -21,6 +21,8 @@ WHAT IT NEVER DOES
   * never works on servers other than Astrum, never sends names of other players or addresses of other servers.
 
 REPORTS
+  Also included in every report: which important files (shaders, fonts) the enabled resource packs change and which mods
+  patch the parts of the game that joining, the pack and the HUD depend on. File names only, never file contents.
   Anonymous by default: no nickname, UUID, IP, Windows user name. "Full information" is a separate switch, off by default:
   it adds nickname, UUID, IP, launcher, computer and Windows user name, disk sizes, mod file names and key bindings.
   "What's inside?" in the report window shows the exact text before it is sent. Details: README in the repository.

@@ -2,6 +2,8 @@ package net.astrum.helper.compat;
 
 import net.astrum.helper.Platform;
 import net.astrum.helper.core.diag.Env;
+import net.astrum.helper.core.diag.Extras;
+import net.astrum.helper.core.diag.PackScan;
 import net.astrum.helper.core.kb.Kb;
 import net.astrum.helper.core.log.Sanitizer;
 import net.astrum.helper.core.sys.Launcher;
@@ -25,20 +27,28 @@ import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.DiscardedPayload;
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.Util;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** Часть, общая для загрузчиков: обращения к самой игре. */
@@ -297,8 +307,108 @@ public abstract class BasePlatform implements Platform {
             if (c != null && c.serverBrand() != null) e.live.put("brand", c.serverBrand());
         }
         e.identity = identity(mc);
+        e.extras(this::extras);
         return e;
     }
+
+    private Extras extras() {
+        Extras x = new Extras();
+        x.packs = scanPacks();
+        x.modOf = this::modOf;
+        Map<String, Class<?>> watched = new LinkedHashMap<>();
+        // Сеть и вход.
+        watched.put("Connection", Connection.class);
+        watched.put("ClientPacketListener", ClientPacketListener.class);
+        watched.put("ClientCommonPacketListenerImpl", net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class);
+        watched.put("ClientHandshakePacketListenerImpl", net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl.class);
+        watched.put("ConnectScreen", ConnectScreen.class);
+        // Ресурспаки, шейдеры, шрифты.
+        watched.put("DownloadedPackSource", net.minecraft.client.resources.server.DownloadedPackSource.class);
+        watched.put("PackRepository", net.minecraft.server.packs.repository.PackRepository.class);
+        watched.put("ShaderManager", net.minecraft.client.renderer.ShaderManager.class);
+        watched.put("Font", net.minecraft.client.gui.Font.class);
+        watched.put("FontManager", net.minecraft.client.gui.font.FontManager.class);
+        watched.put("FontSet", net.minecraft.client.gui.font.FontSet.class);
+        // Интерфейс и картинка.
+        watched.put("Gui", net.minecraft.client.gui.Gui.class);
+        watched.put("BossHealthOverlay", net.minecraft.client.gui.components.BossHealthOverlay.class);
+        watched.put("PlayerTabOverlay", net.minecraft.client.gui.components.PlayerTabOverlay.class);
+        watched.put("ChatComponent", net.minecraft.client.gui.components.ChatComponent.class);
+        watched.put("GameRenderer", net.minecraft.client.renderer.GameRenderer.class);
+        watched.put("LevelRenderer", net.minecraft.client.renderer.LevelRenderer.class);
+        // Игрок и управление.
+        watched.put("Minecraft", Minecraft.class);
+        watched.put("LocalPlayer", net.minecraft.client.player.LocalPlayer.class);
+        watched.put("MultiPlayerGameMode", net.minecraft.client.multiplayer.MultiPlayerGameMode.class);
+        watched.put("KeyboardHandler", net.minecraft.client.KeyboardHandler.class);
+        watched.put("MouseHandler", net.minecraft.client.MouseHandler.class);
+        watched.forEach((name, cls) -> {
+            List<String> mods = mixins(cls);
+            if (!mods.isEmpty()) x.mixins.put(name, mods);
+        });
+        return x;
+    }
+
+    /** Папки пака, по которым видно, что он меняет. */
+    private static final String[] PACK_DIRS = {"shaders", "post_effect", "font", "atlases", "textures", "items", "models", "equipment", "lang", "texts"};
+
+    private PackScan scanPacks() {
+        PackScan out = new PackScan();
+        List<PackResources> all = mc().getResourceManager().listPacks().toList();
+        int at = -1;
+        for (int i = 0; i < all.size(); i++) if (all.get(i).packId().startsWith("server/")) at = i;
+        PackResources server = at < 0 ? null : all.get(at);
+        for (int i = all.size() - 1; i >= 0; i--) {
+            PackResources p = all.get(i);
+            String id = p.packId();
+            if (id.equals("vanilla") || id.equals(net.astrum.helper.Helper.ID)) continue;
+            boolean mod = modPack(id), srv = id.startsWith("server/");
+            Pack info = mc().getResourcePackRepository().getPack(id);
+            PackScan.Pack pack = new PackScan.Pack(srv ? "server/<пак сервера>" : id, info == null ? "" : info.getTitle().getString(),
+                    srv ? "server" : mod ? "mod" : id.startsWith("file/") ? "file" : "builtin", info == null || info.getCompatibility().isCompatible(), at >= 0 && i > at);
+            try {
+                for (String ns : p.getNamespaces(PackType.CLIENT_RESOURCES)) {
+                    for (String dir : PACK_DIRS) {
+                        // Пак сервера большой и известный: у него смотрим только шейдеры и шрифты.
+                        if (srv && !dir.equals("shaders") && !dir.equals("post_effect")) continue;
+                        p.listResources(PackType.CLIENT_RESOURCES, ns, dir, (file, in) -> pack.file(file.toString(),
+                                f -> server != null && server.getResource(PackType.CLIENT_RESOURCES, file) != null));
+                    }
+                }
+            } catch (Throwable t) {
+                pack.important.add("не прочитан: " + t.getClass().getSimpleName());
+            }
+            // Паки модов нужны, только если они меняют важное: шейдеры, шрифты, атласы самой игры.
+            if (mod && pack.important.stream().noneMatch(f -> f.startsWith("minecraft:"))) continue;
+            out.packs.add(pack);
+            if (out.packs.size() >= 40) break;
+        }
+        return out;
+    }
+
+    /** Имя мода загрузчик пишет в название вставленного метода: {@code handler$zbc000$modid$метод}. */
+    private static final Pattern INSERTED = Pattern.compile("\\$[a-z0-9]{6}\\$([a-z0-9_-]{2,60})\\$");
+
+    /** Какие моды вставили свой код в этот класс игры. */
+    private List<String> mixins(Class<?> cls) {
+        Set<String> out = new TreeSet<>();
+        try {
+            for (Method m : cls.getDeclaredMethods()) {
+                Matcher x = INSERTED.matcher(m.getName());
+                if (!x.find()) continue;
+                String id = x.group(1);
+                if (!id.startsWith(net.astrum.helper.Helper.ID) && !id.startsWith("fabric-") && modLoaded(id)) out.add(id);
+            }
+        } catch (Throwable ignored) {
+            // В методах мода может быть тип, которого нет: тогда об этом классе ничего не узнать.
+        }
+        return List.copyOf(out);
+    }
+
+    protected abstract boolean modLoaded(String id);
+
+    /** В каком моде лежит класс. */
+    protected abstract String modOf(String className);
 
     private void gpu(Env e) {
         try {

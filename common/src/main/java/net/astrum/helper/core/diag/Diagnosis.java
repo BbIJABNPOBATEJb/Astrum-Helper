@@ -33,6 +33,8 @@ public final class Diagnosis {
     private volatile List<Finding> findings = List.of();
     private volatile List<Software.Found> software = List.of();
     private volatile List<String> issueIds = List.of();
+    private volatile List<Blame.One> blame = List.of();
+    private volatile boolean detailed;
     private volatile boolean started;
     private volatile Runnable onDone = () -> {
     };
@@ -49,6 +51,14 @@ public final class Diagnosis {
     public void start() {
         if (started) return;
         started = true;
+        POOL.execute(() -> {
+            details();
+            try {
+                rethink();
+            } catch (Throwable t) {
+                System.err.println("[AstrumHelper] вывод не посчитался: " + t);
+            }
+        });
         for (Check c : checks.values()) {
             POOL.execute(() -> {
                 c.execute();
@@ -145,6 +155,26 @@ public final class Diagnosis {
         long offered = env.pack.offeredAt;
         if (problem.kind.category == Kind.Category.PACK && offered > 0) return Math.min(offered, problem.time) - 5_000;
         return problem.time - (problem.kind.category == Kind.Category.CONNECTION ? 90_000 : 10 * 60_000);
+    }
+
+    /** Моды, замеченные в ошибках этого случая. Первый вызов читает подробности — звать в фоне. */
+    public List<Blame.One> details() {
+        if (!detailed) {
+            try {
+                Extras x = env.extras();
+                Blame b = new Blame(env.mods.keySet(), x.modOf).add(problem.error).add(problem.details.get("crash") instanceof String text ? text : null);
+                for (LogCapture.Entry e : LogCapture.since(logFrom())) if (e.thrown() != null && e.level().isMoreSpecificThan(Level.WARN)) b.add(e.thrown());
+                blame = b.list();
+            } catch (Throwable t) {
+                System.err.println("[AstrumHelper] моды в ошибке не найдены: " + t);
+            }
+            detailed = true;
+        }
+        return blame;
+    }
+
+    public List<Blame.One> blame() {
+        return blame;
     }
 
     private synchronized void rethink() {

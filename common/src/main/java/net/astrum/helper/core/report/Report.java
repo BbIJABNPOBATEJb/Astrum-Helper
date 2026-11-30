@@ -133,6 +133,11 @@ public final class Report {
         JsonObject mods = new JsonObject();
         env.mods.forEach((k, v) -> mods.addProperty(cut(k, 64), s.clean(cut(v, 48))));
         o.add("mods", mods);
+        // Что меняют паки, какие моды вмешиваются в ту же часть игры и кого видно в ошибке: без этого не понять, что сломало.
+        net.astrum.helper.core.diag.Extras extras = env.extras();
+        o.add("packs", tree(s, extras.packs.describe(), 0));
+        o.add("mixins", tree(s, extras.mixins, 0));
+        o.add("blame", tree(s, net.astrum.helper.core.diag.Blame.describe(d.details()), 0));
         JsonArray flagged = flagged(env);
         if (!full) {
             o.add("log", lines(s, LogExcerpt.build(s, p.time - 10 * 60_000, 120)));

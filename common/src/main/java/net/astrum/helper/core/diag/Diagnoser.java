@@ -296,6 +296,7 @@ final class Diagnoser {
         boolean via = d.env.mods.containsKey("viafabricplus") || d.env.mods.containsKey("viafabric");
         Finding f = add("decode", Level.ERROR, 88, "Игра не поняла данные от сервера", "Сервер прислал пакет, который ваш клиент не смог прочитать. Обычно виноват мод, который меняет сетевые пакеты, либо версия игры отличается от версии сервера.\nТехнически: " + cut(detail, 160));
         if (via) f.step("У вас стоит ViaFabric(Plus): поставьте в нём версию «авто» или 1.21.11 — на Astrum он не нужен.");
+        if (!d.blame().isEmpty()) f.step("В ошибке замечен мод «" + d.blame().get(0).mod() + "» — попробуйте зайти без него.", "open_mods");
         f.step("Обновите моды, которые меняют сеть и чат, и попробуйте зайти без них.", "open_mods");
         f.step("Отправьте отчёт внизу: в нём видно, какой пакет сломался, и мы сможем починить на сервере.");
     }
@@ -438,6 +439,10 @@ final class Diagnoser {
         }
     }
 
+    private static String packName(PackScan.Pack p) {
+        return p.title.isBlank() ? p.id.replaceFirst("^file/", "") : cut(p.title, 40);
+    }
+
     private void packOverridden(PackState s) {
         List<String> probs = s.sentinelProblems();
         boolean missing = probs.stream().anyMatch(x -> x.endsWith("нет"));
@@ -449,6 +454,21 @@ final class Diagnoser {
 
     /** Пак на месте, но игрок жалуется на вид: что обычно ломает HUD. */
     private void packLooks(PackState s) {
+        Extras x = d.env.extrasIfReady();
+        if (x != null && out.stream().noneMatch(f -> f.id.equals("pack_overridden"))) {
+            for (PackScan.Pack p : x.packs.conflicting()) {
+                boolean serious = p.conflicts.keySet().stream().anyMatch(g -> g.important);
+                add("pack_conflict", Level.WARN, serious ? 63 : 40, "Пак «" + packName(p) + "» заменяет файлы пака сервера", "Он стоит выше, поэтому игра берёт из него " + PackScan.words(p.conflicts) + ".")
+                        .step("Откройте наборы ресурсов и уберите этот пак или опустите его ниже.", "open_packs");
+                break;
+            }
+            for (PackScan.Pack p : x.packs.shaderPacks()) {
+                if (!p.conflicts.isEmpty()) continue;
+                add("pack_shaders", Level.INFO, 34, "Пак «" + packName(p) + "» меняет шейдеры игры", "Вместе с шейдерами Astrum из-за него может пропасть HUD, откаты или текст.")
+                        .step("Если что-то выглядит неправильно — уберите этот пак и проверьте ещё раз.", "open_packs");
+                break;
+            }
+        }
         Object iris = d.env.options.get("shaders");
         if (Boolean.TRUE.equals(iris)) {
             add("iris", Level.INFO, 30, "Включены шейдеры", "Некоторые шейдерпаки рисуют текст по-своему, и HUD Astrum может выглядеть иначе.")
