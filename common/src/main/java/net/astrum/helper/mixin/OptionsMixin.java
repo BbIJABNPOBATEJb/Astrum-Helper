@@ -1,0 +1,27 @@
+package net.astrum.helper.mixin;
+
+import net.astrum.helper.compat.Keybinds;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
+import org.apache.commons.lang3.ArrayUtils;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(Options.class)
+public abstract class OptionsMixin {
+
+    @Shadow
+    @Final
+    public KeyMapping[] keyMappings;
+
+    @Inject(method = "load", at = @At("HEAD"))
+    private void astrumhelper$keys(CallbackInfo ci) {
+        KeyMapping[] own = Keybinds.mappings();
+        if (ArrayUtils.contains(keyMappings, own[0])) return;
+        ((OptionsAccessor) this).astrumhelper$setKeyMappings(ArrayUtils.addAll(keyMappings, own));
+    }
+}

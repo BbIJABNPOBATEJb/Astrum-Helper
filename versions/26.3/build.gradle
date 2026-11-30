@@ -1,0 +1,33 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.4'
+}
+
+apply from: '../../common/shared.gradle'
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // Из Fabric API нужна только загрузка ресурсов мода — вшиваем её, чтобы мод работал и без Fabric API.
+    ['fabric-api-base', 'fabric-resource-loader-v0', 'fabric-resource-loader-v1'].each { name ->
+        def module = fabricApi.module(name, project.fabric_api_version)
+        implementation(module) { exclude group: 'net.fabricmc', module: 'fabric-loader' }
+        include(module)
+    }
+}
+
+// Отдельный мод-пульт для проверок собранного jar (в сам мод не входит). С 26.x имена игры не меняются — переименования нет.
+tasks.register('standJar', Jar) {
+    dependsOn 'devClasses'
+    archiveClassifier = 'stand'
+    from sourceSets.dev.output
+}
+
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    dependsOn 'jar', 'standJar'
+    mods.from(tasks.named('jar').flatMap { it.archiveFile })
+    mods.from(tasks.named('standJar').flatMap { it.archiveFile })
+    mods.from(fileTree(project.findProperty('prodMods') ?: rootProject.file("../../stand/prod-mods-${project.minecraft_version}")) { include '*.jar' })
+    runDir = rootProject.file("../../stand/prod-${project.minecraft_version}")
+    jvmArgs.addAll('-Dastrumhelper.bridge=25601', '-Dastrumhelper.test=1', '-Dastrumhelper.hosts=127.0.0.1,localhost', '-Xmx2G')
+    programArgs.addAll('--username', 'HelperLab', '--width', '1280', '--height', '720')
+}

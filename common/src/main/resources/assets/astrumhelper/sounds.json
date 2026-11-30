@@ -1,0 +1,90 @@
+{
+  "ui.hover": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/hover",
+        "stream": false
+      }
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/click",
+        "stream": false
+      }
+    ]
+  },
+  "ui.toggle_on": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/toggle_on",
+        "stream": false
+      }
+    ]
+  },
+  "ui.toggle_off": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/toggle_off",
+        "stream": false
+      }
+    ]
+  },
+  "ui.tick": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/tick",
+        "stream": false
+      }
+    ]
+  },
+  "ui.tab": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/tab",
+        "stream": false
+      }
+    ]
+  },
+  "ui.open": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/open",
+        "stream": false
+      }
+    ]
+  },
+  "ui.close": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/close",
+        "stream": false
+      }
+    ]
+  },
+  "ui.reset": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/reset",
+        "stream": false
+      }
+    ]
+  },
+  "ui.success": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/success",
+        "stream": false
+      }
+    ]
+  },
+  "ui.error": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/error",
+        "stream": false
+      }
+    ]
+  }
+}

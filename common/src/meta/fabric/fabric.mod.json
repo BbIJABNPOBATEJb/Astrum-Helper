@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "astrumhelper",
+  "version": "${version}",
+  "name": "Astrum Helper",
+  "description": "Помощник сервера Astrum: объясняет, почему не заходит или не работает ресурспак, и что сделать. По согласию игрока отправляет отчёт разработчикам. HUD с FPS, нагрузкой и пингом.",
+  "authors": ["BbIJABNPOBATEJb"],
+  "contact": {
+    "homepage": "https://github.com/BbIJABNPOBATEJb/Astrum-Helper",
+    "sources": "https://github.com/BbIJABNPOBATEJb/Astrum-Helper",
+    "issues": "https://github.com/BbIJABNPOBATEJb/Astrum-Helper/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/astrumhelper/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["net.astrum.helper.compat.FabricEntry"],
+    "modmenu": ["net.astrum.helper.compat.ModMenuEntry"]
+  },
+  "mixins": ["astrumhelper.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "${range}",
+    "java": ">=${java}"
+  },
+  "suggests": { "modmenu": "*" },
+  "custom": {
+    "modmenu": {
+      "links": {
+        "modmenu.github_releases": "https://github.com/BbIJABNPOBATEJb/Astrum-Helper/releases"
+      },
+      "update_checker": false
+    }
+  }
+}

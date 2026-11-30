@@ -1,0 +1,816 @@
+{
+  "schema": 1,
+  "revision": 3,
+  "updated": "2026-11-30",
+  "network": {
+    "hosts": [
+      "astrummc.net",
+      "astrummc.su"
+    ],
+    "addresses": [
+      "80.242.59.230",
+      "80.242.59.85",
+      "45.131.64.82",
+      "77.90.33.5"
+    ],
+    "srvHosts": [
+      "astrummc.net"
+    ],
+    "directHost": "server.astrummc.net",
+    "linkHosts": [
+      "astrummc.net",
+      "astrummc.store",
+      "atiers.net"
+    ],
+    "support": "https://ds.astrummc.net"
+  },
+  "pack": {
+    "url": "https://static.astrummc.net/files/rp/resourcepack.zip",
+    "manualUrl": "http://static.astrummc.net/files/rp/resourcepack.zip",
+    "sentinels": [
+      "astrum:font/hud.json",
+      "astrum:font/sidebar.json",
+      {
+        "file": "minecraft:shaders/core/rendertype_text.vsh",
+        "mc": ">=1.21.11 <26.2"
+      },
+      {
+        "file": "minecraft:shaders/core/rendertype_text.fsh",
+        "mc": ">=1.21.11 <26.2"
+      },
+      {
+        "file": "minecraft:shaders/core/text.vsh",
+        "mc": ">=26.2 <26.3"
+      },
+      {
+        "file": "minecraft:shaders/core/text.fsh",
+        "mc": ">=26.2 <26.3"
+      }
+    ]
+  },
+  "reports": {
+    "enabled": true,
+    "endpoints": [
+      "https://helper.artembb.net:28950",
+      "https://helper-ru.artembb.net:28950"
+    ]
+  },
+  "software": [
+    {
+      "id": "zapret",
+      "name": "zapret",
+      "type": "dpi",
+      "processes": [
+        "winws",
+        "winws2",
+        "nfqws",
+        "tpws"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "goodbyedpi",
+      "name": "GoodbyeDPI",
+      "type": "dpi",
+      "processes": [
+        "goodbyedpi"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "byedpi",
+      "name": "ByeDPI",
+      "type": "dpi",
+      "processes": [
+        "ciadpi",
+        "byedpi"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "spoofdpi",
+      "name": "SpoofDPI",
+      "type": "dpi",
+      "processes": [
+        "spoofdpi",
+        "spoof-dpi"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "happ",
+      "name": "Happ",
+      "type": "vpn",
+      "processes": [
+        "happ",
+        "happd"
+      ],
+      "adapters": [
+        "happ"
+      ]
+    },
+    {
+      "id": "amnezia",
+      "name": "AmneziaVPN / AmneziaWG",
+      "type": "vpn",
+      "processes": [
+        "amneziavpn",
+        "amneziavpn-service",
+        "amneziawg"
+      ],
+      "adapters": [
+        "amnezia"
+      ]
+    },
+    {
+      "id": "wireguard",
+      "name": "WireGuard",
+      "type": "vpn",
+      "processes": [
+        "wireguard"
+      ],
+      "adapters": [
+        "wireguard"
+      ]
+    },
+    {
+      "id": "openvpn",
+      "name": "OpenVPN",
+      "type": "vpn",
+      "processes": [
+        "openvpn",
+        "openvpn-gui",
+        "openvpnconnect"
+      ],
+      "adapters": [
+        "tap-windows",
+        "openvpn",
+        "tap0"
+      ]
+    },
+    {
+      "id": "v2ray",
+      "name": "v2rayN / Xray",
+      "type": "vpn",
+      "processes": [
+        "v2rayn",
+        "v2ray",
+        "xray",
+        "v2raya",
+        "wxray"
+      ],
+      "adapters": [
+        "xray"
+      ]
+    },
+    {
+      "id": "singbox",
+      "name": "sing-box",
+      "type": "vpn",
+      "processes": [
+        "sing-box",
+        "sing_box"
+      ],
+      "adapters": [
+        "sing-tun",
+        "sing-box"
+      ]
+    },
+    {
+      "id": "hiddify",
+      "name": "Hiddify",
+      "type": "vpn",
+      "processes": [
+        "hiddify",
+        "hiddifycli",
+        "hiddifynext"
+      ],
+      "adapters": [
+        "hiddify"
+      ]
+    },
+    {
+      "id": "nekobox",
+      "name": "NekoBox / Throne",
+      "type": "vpn",
+      "processes": [
+        "nekobox",
+        "nekoray",
+        "nekobox_core",
+        "nekoray_core",
+        "throne",
+        "throne_core"
+      ],
+      "adapters": [
+        "nekobox",
+        "nekoray",
+        "throne"
+      ]
+    },
+    {
+      "id": "clash",
+      "name": "Clash / Mihomo",
+      "type": "vpn",
+      "processes": [
+        "clash",
+        "clash-verge",
+        "clash-win64",
+        "clash-verge-service",
+        "mihomo",
+        "verge-mihomo",
+        "flclash",
+        "karing"
+      ],
+      "adapters": [
+        "clash",
+        "mihomo",
+        "flclash"
+      ]
+    },
+    {
+      "id": "outline",
+      "name": "Outline",
+      "type": "vpn",
+      "processes": [
+        "outline",
+        "outline-client"
+      ],
+      "adapters": [
+        "outline"
+      ]
+    },
+    {
+      "id": "warp",
+      "name": "Cloudflare WARP",
+      "type": "vpn",
+      "processes": [
+        "cloudflare warp",
+        "warp-svc"
+      ],
+      "adapters": [
+        "cloudflarewarp",
+        "cloudflare warp"
+      ]
+    },
+    {
+      "id": "proton",
+      "name": "Proton VPN",
+      "type": "vpn",
+      "processes": [
+        "protonvpn",
+        "protonvpn.client"
+      ],
+      "adapters": [
+        "protonvpn"
+      ]
+    },
+    {
+      "id": "nord",
+      "name": "NordVPN",
+      "type": "vpn",
+      "processes": [
+        "nordvpn"
+      ],
+      "adapters": [
+        "nordlynx",
+        "nordvpn"
+      ]
+    },
+    {
+      "id": "windscribe",
+      "name": "Windscribe",
+      "type": "vpn",
+      "processes": [
+        "windscribe"
+      ],
+      "adapters": [
+        "windscribe"
+      ]
+    },
+    {
+      "id": "planet",
+      "name": "Planet VPN",
+      "type": "vpn",
+      "processes": [
+        "planetvpn",
+        "planet vpn"
+      ],
+      "adapters": [
+        "planet vpn"
+      ]
+    },
+    {
+      "id": "urban",
+      "name": "Urban VPN",
+      "type": "vpn",
+      "processes": [
+        "urbanvpn",
+        "urban-vpn"
+      ],
+      "adapters": [
+        "urban vpn"
+      ]
+    },
+    {
+      "id": "psiphon",
+      "name": "Psiphon",
+      "type": "vpn",
+      "processes": [
+        "psiphon3",
+        "psiphon-tunnel-core"
+      ],
+      "adapters": []
+    },
+    {
+      "id": "adguardvpn",
+      "name": "AdGuard VPN",
+      "type": "vpn",
+      "processes": [
+        "adguardvpn",
+        "adguardvpnsvc"
+      ],
+      "adapters": [
+        "adguard vpn"
+      ]
+    },
+    {
+      "id": "radmin",
+      "name": "Radmin VPN",
+      "type": "lan",
+      "processes": [
+        "rvrvpngui",
+        "rvrvpnservice"
+      ],
+      "adapters": [
+        "radmin"
+      ]
+    },
+    {
+      "id": "hamachi",
+      "name": "Hamachi",
+      "type": "lan",
+      "processes": [
+        "hamachi-2",
+        "hamachi-2-ui"
+      ],
+      "adapters": [
+        "hamachi"
+      ]
+    },
+    {
+      "id": "zerotier",
+      "name": "ZeroTier",
+      "type": "lan",
+      "processes": [
+        "zerotier-one",
+        "zerotier_desktop_ui"
+      ],
+      "adapters": [
+        "zerotier"
+      ]
+    },
+    {
+      "id": "tailscale",
+      "name": "Tailscale",
+      "type": "lan",
+      "processes": [
+        "tailscaled",
+        "tailscale-ipn"
+      ],
+      "adapters": [
+        "tailscale"
+      ]
+    },
+    {
+      "id": "exitlag",
+      "name": "ExitLag",
+      "type": "booster",
+      "processes": [
+        "exitlag"
+      ],
+      "adapters": [
+        "exitlag"
+      ]
+    },
+    {
+      "id": "gearup",
+      "name": "GearUP Booster",
+      "type": "booster",
+      "processes": [
+        "gearupbooster",
+        "gearup_booster"
+      ],
+      "adapters": [
+        "gearup"
+      ]
+    },
+    {
+      "id": "lagofast",
+      "name": "LagoFast",
+      "type": "booster",
+      "processes": [
+        "lagofast"
+      ],
+      "adapters": []
+    }
+  ],
+  "issues": [
+    {
+      "id": "pack-shader-conflict",
+      "level": "error",
+      "notify": "problem",
+      "exact": true,
+      "kinds": [
+        "pack_reload",
+        "pack_removed"
+      ],
+      "when": {
+        "log": "Couldn't compile (vertex|fragment) shader|Failed to load required shader programs"
+      },
+      "title": "Шейдеры двух паков конфликтуют",
+      "text": "Видеокарта не смогла собрать шейдеры, и игра выключила все паки. Почти всегда виноват личный пак, который меняет текст, интерфейс или руки.",
+      "steps": [
+        {
+          "text": "Уберите свои паки, оставьте только пак сервера.",
+          "action": "open_packs"
+        },
+        {
+          "text": "Зайдите снова.",
+          "action": "reconnect"
+        },
+        "Возвращайте паки по одному, чтобы найти виновника."
+      ]
+    },
+    {
+      "id": "pack-font-failed",
+      "level": "error",
+      "notify": "problem",
+      "exact": true,
+      "kinds": [
+        "pack_reload",
+        "pack_removed"
+      ],
+      "when": {
+        "log": "Default font failed to load"
+      },
+      "title": "Пак со шрифтом ломает загрузку",
+      "text": "Один из ваших паков заменяет шрифт так, что игра не смогла его загрузить, и выключила все паки.",
+      "steps": [
+        {
+          "text": "Уберите паки со шрифтами.",
+          "action": "open_packs"
+        },
+        {
+          "text": "Зайдите снова.",
+          "action": "reconnect"
+        }
+      ]
+    },
+    {
+      "id": "pack-broken-zip",
+      "level": "error",
+      "notify": "problem",
+      "exact": true,
+      "kinds": [
+        "pack_reload",
+        "pack_download",
+        "pack_removed"
+      ],
+      "when": {
+        "log": "zip END header not found|Invalid pack metadata in .*downloads|Mismatched hash of file|Hash of downloaded file"
+      },
+      "title": "Скачанный ресурспак повреждён",
+      "text": "Файл пака скачался не целиком или его изменили по дороге. Пока он лежит в кэше, игра берёт его снова.",
+      "steps": [
+        {
+          "text": "Очистите кэш паков.",
+          "action": "pack_clear"
+        },
+        "Выключите VPN, прокси и проверку HTTPS в антивирусе на время скачивания.",
+        {
+          "text": "Зайдите снова.",
+          "action": "reconnect"
+        }
+      ]
+    },
+    {
+      "id": "mod-vulkanmod",
+      "level": "warn",
+      "notify": "problem",
+      "kinds": [
+        "pack_overridden",
+        "pack_reload",
+        "manual"
+      ],
+      "when": {
+        "mod": "vulkanmod"
+      },
+      "title": "VulkanMod не дружит с паком Astrum",
+      "text": "HUD, откаты и часть меню Astrum рисуются шейдерами ресурспака, а VulkanMod их не выполняет.",
+      "steps": [
+        {
+          "text": "Уберите VulkanMod, вместо него поставьте Sodium.",
+          "action": "open_mods"
+        },
+        "Перезапустите игру."
+      ]
+    },
+    {
+      "id": "entityculling-pearl",
+      "level": "info",
+      "notify": "never",
+      "kinds": [
+        "manual"
+      ],
+      "when": {
+        "mod": "entityculling"
+      },
+      "title": "Жемчуг иногда не видно сразу после броска",
+      "text": "Мод EntityCulling не обновляет предметы вне кадра, и брошенный вверх жемчуг может появляться с задержкой до полсекунды.",
+      "steps": [
+        "Откройте настройки EntityCulling и добавьте minecraft:ender_pearl в белый список тиков (tickCullingWhitelist)."
+      ]
+    },
+    {
+      "id": "viafabricplus-version",
+      "level": "warn",
+      "notify": "problem",
+      "kinds": [
+        "decode",
+        "version"
+      ],
+      "when": {
+        "any": [
+          {
+            "mod": "viafabricplus"
+          },
+          {
+            "mod": "viafabric"
+          }
+        ]
+      },
+      "title": "ViaFabric меняет версию подключения",
+      "text": "На Astrum он не нужен: сервер сам понимает версии 1.21.11 и новее. С неверной версией в нём игра не понимает пакеты сервера.",
+      "steps": [
+        "Откройте настройки ViaFabricPlus и выберите «Auto detect» или 1.21.11.",
+        {
+          "text": "Зайдите снова.",
+          "action": "reconnect"
+        }
+      ]
+    },
+    {
+      "id": "java-old",
+      "level": "warn",
+      "notify": "problem",
+      "kinds": [
+        "crash",
+        "pack_download",
+        "manual"
+      ],
+      "when": {
+        "value": "java",
+        "version": "<21"
+      },
+      "title": "Старая Java",
+      "text": "Игре нужна Java 21 или новее.",
+      "steps": [
+        "Выберите Java 21 в настройках лаунчера."
+      ]
+    },
+    {
+      "id": "pack-hud-26-3",
+      "level": "info",
+      "notify": "never",
+      "kinds": [
+        "manual",
+        "pack_overridden",
+        "pack_reload"
+      ],
+      "when": {
+        "value": "mc",
+        "version": ">=26.3"
+      },
+      "title": "На 26.3 HUD Astrum может отображаться не полностью",
+      "text": "Шейдеры HUD в ресурспаке пока сделаны для версий 1.21.11, 26.1 и 26.2. На 26.3 часть интерфейса может выглядеть не так.",
+      "steps": [
+        "Чтобы видеть всё как задумано, зайдите с версии 1.21.11 или 26.2."
+      ]
+    }
+  ],
+  "flagged": [
+    {
+      "id": "Freecam",
+      "mods": [
+        "freecam",
+        "zergatul_freecam",
+        "freecam-mod"
+      ],
+      "files": [
+        "*freecam*"
+      ]
+    },
+    {
+      "id": "Xray",
+      "mods": [
+        "xray",
+        "advanced-xray",
+        "advanced-xray-fabric",
+        "xray-mod"
+      ],
+      "files": [
+        "*xray*"
+      ]
+    },
+    {
+      "id": "ClientSpoofer",
+      "mods": [
+        "clientspoofer",
+        "client-spoofer"
+      ],
+      "files": [
+        "*clientspoofer*"
+      ]
+    },
+    {
+      "id": "OpSec",
+      "mods": [
+        "opsec"
+      ],
+      "files": [
+        "*opsec*"
+      ]
+    },
+    {
+      "id": "ChestTracker",
+      "mods": [
+        "chesttracker"
+      ],
+      "files": []
+    },
+    {
+      "id": "AutoFish",
+      "mods": [
+        "autofish"
+      ],
+      "files": [
+        "*autofish*"
+      ]
+    },
+    {
+      "id": "AutoSwitch",
+      "mods": [
+        "autoswitch"
+      ],
+      "files": []
+    },
+    {
+      "id": "Fly",
+      "mods": [
+        "flymod"
+      ],
+      "files": [
+        "*flymod*"
+      ]
+    },
+    {
+      "id": "ChestESP",
+      "mods": [
+        "chestesp"
+      ],
+      "files": [
+        "*chestesp*"
+      ]
+    },
+    {
+      "id": "PlayerHighlighter",
+      "mods": [
+        "playerhighlighter"
+      ],
+      "files": []
+    },
+    {
+      "id": "AutoHarvest",
+      "mods": [
+        "autoharvest"
+      ],
+      "files": []
+    },
+    {
+      "id": "AutoAttack",
+      "mods": [
+        "auto-attack",
+        "autoattack"
+      ],
+      "files": [
+        "*autoattack*"
+      ]
+    },
+    {
+      "id": "ChestStealer",
+      "mods": [
+        "cheststealer"
+      ],
+      "files": [
+        "*cheststealer*"
+      ]
+    },
+    {
+      "id": "Killaura",
+      "mods": [
+        "killaura"
+      ],
+      "files": [
+        "*killaura*"
+      ]
+    },
+    {
+      "id": "InvMove",
+      "mods": [
+        "invmove"
+      ],
+      "files": []
+    },
+    {
+      "id": "Perspective",
+      "mods": [
+        "perspective",
+        "perspectivemod"
+      ],
+      "files": []
+    },
+    {
+      "id": "Meteor",
+      "mods": [
+        "meteor-client"
+      ],
+      "files": [
+        "meteor-client*"
+      ]
+    },
+    {
+      "id": "Wurst",
+      "mods": [
+        "wurst"
+      ],
+      "files": [
+        "wurst-client*"
+      ]
+    },
+    {
+      "id": "LiquidBounce",
+      "mods": [
+        "liquidbounce"
+      ],
+      "files": [
+        "liquidbounce*"
+      ]
+    },
+    {
+      "id": "Aristois",
+      "mods": [
+        "aristois"
+      ],
+      "files": [
+        "*aristois*"
+      ]
+    },
+    {
+      "id": "BleachHack",
+      "mods": [
+        "bleachhack"
+      ],
+      "files": [
+        "bleachhack*"
+      ]
+    },
+    {
+      "id": "ThunderHack",
+      "mods": [
+        "thunderhack"
+      ],
+      "files": [
+        "thunderhack*"
+      ]
+    },
+    {
+      "id": "Baritone",
+      "mods": [
+        "baritone",
+        "baritone-meteor"
+      ],
+      "files": [
+        "baritone*"
+      ]
+    },
+    {
+      "id": "Nivorat",
+      "mods": [
+        "nivorat"
+      ],
+      "files": [
+        "*nivorat*"
+      ]
+    }
+  ]
+}

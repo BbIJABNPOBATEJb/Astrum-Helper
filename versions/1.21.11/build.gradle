@@ -1,0 +1,43 @@
+plugins {
+    id 'fabric-loom' version '1.18.2'
+}
+
+apply from: '../../common/shared.gradle'
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // Из Fabric API нужна только загрузка ресурсов мода — вшиваем её, чтобы мод работал и без Fabric API.
+    ['fabric-api-base', 'fabric-resource-loader-v0', 'fabric-resource-loader-v1'].each { name ->
+        def module = fabricApi.module(name, project.fabric_api_version)
+        modImplementation(module) { exclude group: 'net.fabricmc', module: 'fabric-loader' }
+        include(module)
+    }
+}
+
+// Отдельный мод-пульт для проверок собранного jar (в сам мод не входит).
+tasks.register('standJar', Jar) {
+    dependsOn 'devClasses'
+    archiveClassifier = 'stand-dev'
+    from sourceSets.dev.output
+}
+
+tasks.register('remapStandJar', net.fabricmc.loom.task.RemapJarTask) {
+    dependsOn 'standJar'
+    inputFile = tasks.named('standJar').flatMap { it.archiveFile }
+    archiveClassifier = 'stand'
+    addNestedDependencies = false
+    classpath.from(sourceSets.main.compileClasspath, sourceSets.main.output)
+}
+
+// Проверка в «боевом» окружении (intermediary, как в MultiMC): собранный jar + моды из stand/prod-mods.
+tasks.register('prodClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    dependsOn 'remapJar', 'remapStandJar'
+    mods.from(tasks.named('remapJar').flatMap { it.archiveFile })
+    mods.from(tasks.named('remapStandJar').flatMap { it.archiveFile })
+    mods.from(fileTree(project.findProperty('prodMods') ?: rootProject.file('../../stand/prod-mods')) { include '*.jar' })
+    runDir = rootProject.file('../../stand/prod-1.21.11')
+    jvmArgs.addAll('-Dastrumhelper.bridge=25601', '-Dastrumhelper.test=1', '-Dastrumhelper.hosts=127.0.0.1,localhost', '-Xmx3G')
+    programArgs.addAll('--username', 'HelperLab', '--width', '1280', '--height', '720')
+}

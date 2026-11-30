@@ -1,0 +1,160 @@
+apply from: rootProject.file('../../common/preprocess.gradle')
+
+version = project.mod_version
+group = 'net.astrum'
+
+def loaderName = project.findProperty('loader') ?: 'fabric'
+def mcVersion = project.minecraft_version
+
+base {
+    archivesName = "astrum-helper-${mcVersion}"
+}
+
+repositories {
+    mavenCentral()
+}
+
+def common = rootProject.file('../../common')
+// Пульт стенда (stand/dev) в мод не входит; нет его — собирается только мод.
+def stand = rootProject.file('../../stand/dev')
+boolean hasStand = stand.exists()
+ext.hasStand = hasStand
+def generated = layout.buildDirectory.dir('preprocessed').get().asFile
+
+def preprocess = tasks.register('preprocessSources') {
+    inputs.dir(new File(common, 'src/main/java'))
+    if (hasStand) inputs.dir(new File(stand, 'java'))
+    inputs.property('minecraft', mcVersion)
+    inputs.property('loader', loaderName)
+    inputs.property('scheme', 1)
+    outputs.dir(generated)
+    doLast {
+        preprocessTree(new File(common, 'src/main/java'), new File(generated, 'main'), mcVersion, loaderName)
+        if (hasStand) preprocessTree(new File(stand, 'java'), new File(generated, 'dev'), mcVersion, loaderName)
+        def javaLevel = (project.java_release as int) >= 25 ? 'JAVA_25' : 'JAVA_21'
+        def writeMixins = { File dir, String pkg, File res, String name ->
+            def list = []
+            if (dir.exists()) dir.eachFile { if (it.name.endsWith('.java')) list << (it.name - '.java') }
+            res.mkdirs()
+            def config = [required: true, minVersion: '0.8', package: pkg, compatibilityLevel: javaLevel]
+            config.client = list.sort()
+            config.injectors = [defaultRequire: 1]
+            new File(res, name).setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
+        }
+        writeMixins(new File(generated, 'main/net/astrum/helper/mixin'), 'net.astrum.helper.mixin',
+                new File(generated, 'resources'), 'astrumhelper.mixins.json')
+        writeMixins(new File(generated, 'dev/net/astrum/helper/dev/mixin'), 'net.astrum.helper.dev.mixin',
+                new File(generated, 'devResources'), 'astrumhelperdev.mixins.json')
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDirs = [new File(generated, 'main')]
+        resources.srcDirs = [new File(generated, 'resources'), new File(common, 'src/main/resources'), new File(common, "src/meta/${loaderName}")]
+    }
+    dev {
+        java.srcDirs = [new File(generated, 'dev')]
+        resources.srcDirs = [new File(stand, 'resources'), new File(generated, 'devResources')]
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+    test {
+        java.srcDirs = [new File(common, 'src/test/java')]
+        resources.srcDirs = [new File(common, 'src/test/resources')]
+    }
+}
+
+tasks.named('compileJava') { dependsOn preprocess }
+tasks.named('processResources') { dependsOn preprocess }
+tasks.matching { it.name in ['compileDevJava', 'processDevResources', 'sourcesJar'] }.configureEach { dependsOn preprocess }
+
+tasks.register('activate') {
+    doLast {
+        activateTree(new File(common, 'src/main/java'), mcVersion, loaderName)
+        if (hasStand) activateTree(new File(stand, 'java'), mcVersion, loaderName)
+        println "common sources switched to ${mcVersion} ${loaderName}"
+    }
+}
+
+dependencies {
+    compileOnly 'org.projectlombok:lombok:1.18.48'
+    annotationProcessor 'org.projectlombok:lombok:1.18.48'
+    devCompileOnly 'org.projectlombok:lombok:1.18.48'
+    devAnnotationProcessor 'org.projectlombok:lombok:1.18.48'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+loom {
+    mods {
+        astrumhelper { sourceSet sourceSets.main }
+        astrumhelperdev { sourceSet sourceSets.dev }
+    }
+    runs {
+        client {
+            // Тестовый клиент: свой ник и папка run/, пульт 127.0.0.1:25601, курсор не захватывает.
+            source sourceSets.dev
+            programArgs '--username', 'HelperLab', '--width', '1280', '--height', '720'
+            vmArgs '-Dastrumhelper.bridge=25601'
+        }
+    }
+}
+
+processResources {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    def props = [version: project.version, range: project.minecraft_range, java: project.java_release]
+    inputs.properties props
+    filesMatching('fabric.mod.json') {
+        expand props
+    }
+    // База решений, которая будет в моде до первой связи с сервером.
+    from(rootProject.file('../../kb/kb.json')) {
+        into 'astrumhelper'
+    }
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(project.java_release as int)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = project.java_release as int
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    exclude 'com/terraformersmc/**'
+    // Чтобы любой, кто открыл jar, сразу видел, что это и куда оно обращается.
+    from(rootProject.file('../../common/jar')) { into '/' }
+    from(rootProject.file('../../LICENSE')) { rename { 'LICENSE_astrumhelper' } }
+    manifest.attributes('Implementation-Title': 'Astrum Helper', 'Implementation-Version': project.mod_version,
+            'Implementation-URL': 'https://github.com/BbIJABNPOBATEJb/Astrum-Helper')
+}
+
+// Аргументы тестового клиента для запуска отдельно от Gradle: build/launch/client.args
+tasks.register('writeClientArgs') {
+    dependsOn 'classes', 'devClasses', 'configureClientLaunch'
+    def runClient = tasks.named('runClient')
+    def target = layout.buildDirectory.file('launch/client.args')
+    outputs.file(target)
+    outputs.upToDateWhen { false }
+    doLast {
+        def run = runClient.get()
+        def bs = String.valueOf((char) 92)
+        def quote = { String value -> '"' + value.replace(bs, bs + bs).replace('"', bs + '"') + '"' }
+        def lines = []
+        run.allJvmArgs.collect { it.toString() }.findAll { !it.startsWith('@') }.each { lines << quote(it) }
+        lines << '-classpath'
+        lines << quote(run.classpath.files.collect { it.absolutePath }.join(File.pathSeparator))
+        lines << quote(run.mainClass.get())
+        def file = target.get().asFile
+        file.parentFile.mkdirs()
+        file.setText(lines.join(System.lineSeparator()) + System.lineSeparator(), 'UTF-8')
+    }
+}
