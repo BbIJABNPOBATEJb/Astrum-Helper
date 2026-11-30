@@ -48,6 +48,8 @@ public class Settings {
         public boolean full;
         /** Сообщать серверу Astrum, что мод установлен (версия мода и вид отчётов). */
         public boolean hello = true;
+        /** Версия мода, чьё приветствие в этой сборке не отправилось: не пробуем снова, пока мод не обновят. */
+        public String helloBroken = "";
         /** Игрок уже видел, что такое отчёты и что в них. */
         public boolean explained;
     }

@@ -1,6 +1,7 @@
 package net.astrum.helper.mixin;
 
 import net.astrum.helper.Helper;
+import net.astrum.helper.compat.ReloadTasks;
 import net.astrum.helper.mc.CrashWatch;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,6 +14,7 @@ public abstract class MinecraftMixin {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void astrumhelper$tick(CallbackInfo ci) {
+        ReloadTasks.tick((Minecraft) (Object) this);
         Helper.tick(((Minecraft) (Object) this).isPaused());
     }
 

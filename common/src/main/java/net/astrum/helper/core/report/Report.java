@@ -111,7 +111,7 @@ public final class Report {
         e.addProperty("helper", env.helper);
         e.addProperty("kb", kb.revision());
         e.addProperty("launcher", s.clean(env.launcher.name()));
-        e.addProperty("java", s.clean(Sys.java()));
+        e.addProperty("java", version(s, Sys.java()));
         e.add("jvm", lines(s, Sys.jvmFlags()));
         e.addProperty("os", s.clean(Sys.os()));
         e.addProperty("cpu", s.clean(env.cpu));
@@ -131,7 +131,7 @@ public final class Report {
         o.add("resource_packs", lines(s, env.packs));
 
         JsonObject mods = new JsonObject();
-        env.mods.forEach((k, v) -> mods.addProperty(cut(k, 64), s.clean(cut(v, 48))));
+        env.mods.forEach((k, v) -> mods.addProperty(cut(k, 64), version(s, cut(v, 48))));
         o.add("mods", mods);
         // Что меняют паки, какие моды вмешиваются в ту же часть игры и кого видно в ошибке: без этого не понять, что сломало.
         net.astrum.helper.core.diag.Extras extras = env.extras();
@@ -148,11 +148,16 @@ public final class Report {
         o.add("pc", GSON.toJsonTree(Sys.pc(env.cpu, env.gpu)));
         if (!flagged.isEmpty()) o.add("cheats", flagged);
         o.add("keybinds", keys(s, GameOptions.binds(env.gameDir)));
-        o.add("mod_files", tree(s, ModFiles.list(env.gameDir.resolve("mods")), 0));
+        o.add("mod_files", tree(s, ModFiles.list(env.modsDir == null ? env.gameDir.resolve("mods") : env.modsDir), 0));
         o.add("pack_files", tree(s, ModFiles.packs(env.gameDir.resolve("resourcepacks")), 0));
         o.add("crashes", tree(s, crashes(env.gameDir), 0));
         o.add("client_log", lines(s, LogExcerpt.build(s, p.time - 30 * 60_000, 400, true)));
         return o;
+    }
+
+    /** Версии из четырёх чисел (21.0.13.1) чистильщик принял бы за IP — известный вид не отдаём. */
+    static String version(Sanitizer s, String v) {
+        return v.matches("[0-9][\\w.+-]{0,40}( \\([\\w .,&-]{0,60}\\))?") && !v.matches("(\\d{2,3}\\.){3}\\d{1,3}") ? v : s.clean(v);
     }
 
     /** Моды из списка запрещённых на сервере: по id загруженного мода или имени файла. */

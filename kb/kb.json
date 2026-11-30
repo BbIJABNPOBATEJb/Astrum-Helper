@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 3,
+  "revision": 4,
   "updated": "2026-11-30",
   "network": {
     "hosts": [
@@ -20,7 +20,8 @@
     "linkHosts": [
       "astrummc.net",
       "astrummc.store",
-      "atiers.net"
+      "atiers.net",
+      "github.com"
     ],
     "support": "https://ds.astrummc.net"
   },
@@ -40,11 +41,11 @@
       },
       {
         "file": "minecraft:shaders/core/text.vsh",
-        "mc": ">=26.2 <26.3"
+        "mc": ">=26.2 <26.4"
       },
       {
         "file": "minecraft:shaders/core/text.fsh",
-        "mc": ">=26.2 <26.3"
+        "mc": ">=26.2 <26.4"
       }
     ]
   },
@@ -416,6 +417,52 @@
   ],
   "issues": [
     {
+      "id": "helper-hello-encode",
+      "level": "error",
+      "notify": "startup",
+      "exact": true,
+      "kinds": [
+        "decode"
+      ],
+      "when": {
+        "all": [
+          {
+            "mod": "astrumhelper",
+            "version": "<0.3.1"
+          },
+          {
+            "any": [
+              {
+                "value": "launcher",
+                "is": [
+                  "Lunar Client"
+                ]
+              },
+              {
+                "mod": "ichor"
+              },
+              {
+                "log": "astrum_helper:hello"
+              }
+            ]
+          }
+        ]
+      },
+      "title": "Обновите Astrum Helper: старая версия выкидывает с сервера",
+      "text": "На Lunar Client версии 0.2.0 и 0.3.0 обрывают вход через пару секунд, из-за этого бывает и бесконечный логотип Mojang. В 0.3.1 исправлено.",
+      "steps": [
+        {
+          "text": "Скачайте новую версию и замените файл в папке модов.",
+          "action": "open_url:https://github.com/BbIJABNPOBATEJb/Astrum-Helper/releases/latest"
+        },
+        {
+          "text": "Откройте папку модов.",
+          "action": "open_mods"
+        },
+        "Не хотите обновлять сейчас: Настройки мода → Отчёты → выключите «Сообщать серверу о моде»."
+      ]
+    },
+    {
       "id": "pack-shader-conflict",
       "level": "error",
       "notify": "problem",
@@ -576,25 +623,6 @@
       "text": "Игре нужна Java 21 или новее.",
       "steps": [
         "Выберите Java 21 в настройках лаунчера."
-      ]
-    },
-    {
-      "id": "pack-hud-26-3",
-      "level": "info",
-      "notify": "never",
-      "kinds": [
-        "manual",
-        "pack_overridden",
-        "pack_reload"
-      ],
-      "when": {
-        "value": "mc",
-        "version": ">=26.3"
-      },
-      "title": "На 26.3 HUD Astrum может отображаться не полностью",
-      "text": "Шейдеры HUD в ресурспаке пока сделаны для версий 1.21.11, 26.1 и 26.2. На 26.3 часть интерфейса может выглядеть не так.",
-      "steps": [
-        "Чтобы видеть всё как задумано, зайдите с версии 1.21.11 или 26.2."
       ]
     }
   ],

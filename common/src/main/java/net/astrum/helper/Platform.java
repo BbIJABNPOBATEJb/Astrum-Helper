@@ -59,8 +59,14 @@ public interface Platform {
     /** Раз в секунду: попросить сервер ответить, чтобы измерить пинг. */
     void sendPing();
 
-    /** Сообщить серверу, что мод установлен: пустой пакет на канале {@code namespace:path}. */
-    void sendHello(String namespace, String path);
+    /** Сообщить серверу, что мод установлен: пустой пакет на канале {@code namespace:path}. Ложь — отправить нельзя. */
+    boolean sendHello(String namespace, String path);
+
+    /** Соединение игры с сервером ещё открыто. */
+    boolean alive(Object connection);
+
+    /** Папка модов этой сборки. */
+    Path modsDir();
 
     float[] packetRates();
 

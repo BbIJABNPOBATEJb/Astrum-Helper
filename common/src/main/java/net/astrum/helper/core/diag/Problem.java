@@ -2,9 +2,13 @@ package net.astrum.helper.core.diag;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Случившаяся проблема: что, где и с какой ошибкой. */
 public final class Problem {
+
+    private static final Pattern ENCODE = Pattern.compile("Failed to encode packet '([^']+)'(?: \\(([^)]+)\\))?");
 
     public final Kind kind;
     public final long time = System.currentTimeMillis();
@@ -52,5 +56,12 @@ public final class Problem {
     public Problem put(String k, Object v) {
         if (v != null) details.put(k, v);
         return this;
+    }
+
+    /** Пакет, который не смогли записать у игрока: канал мода или имя пакета; {@code null} — ошибка не в этом. */
+    public String outgoing() {
+        Matcher m = ENCODE.matcher(reason + "\n" + (error == null ? "" : error));
+        if (!m.find()) return null;
+        return m.group(2) != null ? m.group(2) : m.group(1);
     }
 }

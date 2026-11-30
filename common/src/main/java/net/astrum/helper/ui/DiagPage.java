@@ -399,7 +399,7 @@ public final class DiagPage extends Page {
                 Helper.platform().copy("ipconfig /flushdns");
                 toast("Скопировано: ipconfig /flushdns");
             };
-            case "open_mods" -> () -> Helper.platform().openPath(Helper.platform().gameDir().resolve("mods"));
+            case "open_mods" -> () -> Helper.platform().openPath(Helper.platform().modsDir());
             case "open_packs" -> () -> Helper.platform().openPackScreen();
             case "open_packs_folder" -> () -> Helper.platform().openPath(Helper.platform().gameDir().resolve("resourcepacks"));
             case "open_url" -> net.astrum.helper.core.kb.Kb.get().linkAllowed(arg) ? () -> Helper.platform().openUrl(arg) : null;

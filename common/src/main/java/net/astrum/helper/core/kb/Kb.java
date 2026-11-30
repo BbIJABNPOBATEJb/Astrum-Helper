@@ -174,6 +174,11 @@ public final class Kb {
         return r == null || !r.has("enabled") || r.get("enabled").getAsBoolean();
     }
 
+    /** Выключено для всех из базы (например, {@code "off": ["hello"]}), пока не вышло исправление. */
+    public boolean off(String feature) {
+        return strings(root, "off", List.of()).contains(feature);
+    }
+
     /** Сервер Astrum? Только для них работают уведомления и отчёты. */
     public boolean astrum(String host) {
         if (host == null) return false;

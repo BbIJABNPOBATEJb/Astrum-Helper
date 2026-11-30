@@ -34,6 +34,7 @@ public enum Kind {
     PACK_REMOVED(Category.PACK, true),
     PACK_OVERRIDDEN(Category.PACK, true),
     PACK_SLOW(Category.PACK, true),
+    PACK_STUCK(Category.PACK, true),
     CRASH(Category.CRASH, true),
     KNOWN(Category.MODS, true),
     MANUAL(Category.MANUAL, true);

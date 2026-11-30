@@ -22,6 +22,7 @@ public final class Env {
     /** id → версия. */
     public final Map<String, String> mods = new LinkedHashMap<>();
     public List<String> modFiles = List.of();
+    public java.nio.file.Path modsDir;
     /** Включённые паки сверху вниз. */
     public List<String> packs = List.of();
     public final Map<String, Object> options = new LinkedHashMap<>();

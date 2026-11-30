@@ -20,6 +20,9 @@ public final class ConnectionWatch {
     private static volatile long errorAt;
     private static volatile Object connection;
     private static long lagAt;
+    private static long tickAt;
+    private static long calmAt;
+    private static int goneTicks;
     private static Object lastScreen;
 
     private ConnectionWatch() {
@@ -57,6 +60,7 @@ public final class ConnectionWatch {
         if (protocol.equals("status") || protocol.equals("handshake")) return;
         error = t;
         errorAt = System.currentTimeMillis();
+        Hello.failure(t);
     }
 
     public static String host() {
@@ -127,9 +131,21 @@ public final class ConnectionWatch {
     }
 
     public static void tick(boolean paused) {
+        long now = System.nanoTime();
+        // Игра сама стояла (загрузка пака, нехватка памяти): пакеты накопились и ещё не разобраны, сервер тут ни при чём.
+        if (now - tickAt > 1_500_000_000L || !Helper.platform().overlayFree()) calmAt = now;
+        tickAt = now;
+        // Вышли, а знакомого экрана не было: у Lunar и некоторых модов своё главное меню. Причину отключения экран показал бы раньше.
+        Object c = connection;
+        if (phase.equals("menu") || c == null || Helper.platform().alive(c)) goneTicks = 0;
+        else if (++goneTicks > 40) {
+            goneTicks = 0;
+            left();
+            Helper.onLeft();
+        }
         if (!onAstrum() || !phase.equals("play") || paused) return;
         Hello.tick(playAt);
-        long s = silenceMs();
+        long s = Math.min(silenceMs(), (now - calmAt) / 1_000_000);
         if (s > 9_000 && System.currentTimeMillis() - lagAt > 5 * 60_000 && System.currentTimeMillis() - playAt > 20_000) {
             lagAt = System.currentTimeMillis();
             Problem p = new Problem(Kind.LAG).host(host, port).phase(phase).reason("", "Сервер ничего не присылает уже " + s / 1000 + " с");

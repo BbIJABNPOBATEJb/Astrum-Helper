@@ -293,6 +293,15 @@ final class Diagnoser {
     private void decode() {
         Throwable root = Stacks.root(p.error);
         String detail = root == null ? p.reason : root.getClass().getSimpleName() + (root.getMessage() == null ? "" : ": " + root.getMessage());
+        String channel = p.outgoing();
+        if (channel != null) {
+            String id = channel.contains(":") ? channel.substring(0, channel.indexOf(':')) : channel;
+            Finding f = add("encode", Level.ERROR, 90, "Ваша игра не смогла отправить пакет серверу", "Сервер ни при чём: пакет «" + cut(channel, 60) + "» собирает мод у вас, а другой мод или клиент мешает его записать, и игра сама рвёт соединение.\nТехнически: " + cut(detail, 160));
+            if (id.equals("astrum_helper")) f.step("Обновите Astrum Helper или выключите в нём Настройки → Отчёты → «Сообщать серверу о моде» и зайдите снова.", "reconnect");
+            else f.step(d.env.mods.containsKey(id) ? "Обновите мод «" + id + "» или зайдите без него." : "Обновите моды, которые общаются с сервером, или зайдите без них.", "open_mods");
+            f.step("Отправьте отчёт внизу: по нему видно, какие моды вмешались.");
+            return;
+        }
         boolean via = d.env.mods.containsKey("viafabricplus") || d.env.mods.containsKey("viafabric");
         Finding f = add("decode", Level.ERROR, 88, "Игра не поняла данные от сервера", "Сервер прислал пакет, который ваш клиент не смог прочитать. Обычно виноват мод, который меняет сетевые пакеты, либо версия игры отличается от версии сервера.\nТехнически: " + cut(detail, 160));
         if (via) f.step("У вас стоит ViaFabric(Plus): поставьте в нём версию «авто» или 1.21.11 — на Astrum он не нужен.");
@@ -315,6 +324,10 @@ final class Diagnoser {
     // ---------- ресурспак
 
     private void pack(boolean quiet) {
+        if (p.kind == Kind.PACK_STUCK) {
+            stuck();
+            return;
+        }
         PackState s = d.env.pack;
         PackState.Status st = s.status;
         if (p.kind == Kind.PACK_REQUIRED && st == PackState.Status.NONE) st = PackState.Status.DECLINED;
@@ -395,6 +408,19 @@ final class Diagnoser {
     private String speed() {
         int k = num(data("pack_host", "kbps"));
         return k <= 0 ? "" : k > 1024 ? String.format(Locale.ROOT, " (%.1f МБ/с)", k / 1024.0) : " (" + k + " КБ/с)";
+    }
+
+    private void stuck() {
+        Finding f = add("pack_stuck", Level.ERROR, 88, Boolean.FALSE.equals(p.details.get("loading")) ? "Игра надолго зависла" : "Игра зависла на загрузке ресурсов", p.reason + ". Обычно не хватает памяти или мешает другой мод или пак.");
+        if (!d.blame().isEmpty()) f.step("В этот момент работал мод «" + d.blame().get(0).mod() + "» — обновите его или попробуйте без него.", "open_mods");
+        if (is("memory", Status.WARN) || fail("memory")) f.step("Проверьте память: " + summary("memory") + ".");
+        f.step("Уберите свои ресурспаки, оставьте только пак сервера.", "open_packs");
+        f.step("Отправьте отчёт внизу: по нему видно, где именно остановилась загрузка.");
+    }
+
+    private String summary(String check) {
+        Check c = d.check(check);
+        return c == null ? "" : c.summary();
     }
 
     private void packSlow(PackState s) {

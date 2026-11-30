@@ -162,7 +162,8 @@ public final class Diagnosis {
         if (!detailed) {
             try {
                 Extras x = env.extras();
-                Blame b = new Blame(env.mods.keySet(), x.modOf).add(problem.error).add(problem.details.get("crash") instanceof String text ? text : null);
+                Blame b = new Blame(env.mods.keySet(), x.modOf).add(problem.error).add(problem.details.get("crash") instanceof String text ? text : null)
+                        .add(problem.details.get("threads") instanceof List<?> l ? l.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining("\n")) : null);
                 for (LogCapture.Entry e : LogCapture.since(logFrom())) if (e.thrown() != null && e.level().isMoreSpecificThan(Level.WARN)) b.add(e.thrown());
                 blame = b.list();
             } catch (Throwable t) {

@@ -132,4 +132,15 @@ class CoreTest {
         assertFalse(kb.linkAllowed("file:///c:/windows"));
         for (Issue i : kb.issues()) for (Issue.Step s : i.steps) assertFalse(s.text().isBlank(), i.id);
     }
+
+    @Test
+    void outgoingPacket() {
+        net.astrum.helper.core.diag.Problem p = new net.astrum.helper.core.diag.Problem(net.astrum.helper.core.diag.Kind.DECODE)
+                .reason("disconnect.genericReason", "Internal Exception: io.netty.handler.codec.EncoderException: Failed to encode packet 'serverbound/minecraft:custom_payload' (astrum_helper:hello/0.2.0/anon)");
+        assertEquals("astrum_helper:hello/0.2.0/anon", p.outgoing());
+        p.reason("", "Failed to encode packet 'serverbound/minecraft:move_player_pos'");
+        assertEquals("serverbound/minecraft:move_player_pos", p.outgoing());
+        p.reason("", "Failed to decode packet 'clientbound/minecraft:custom_payload'");
+        assertEquals(null, p.outgoing());
+    }
 }

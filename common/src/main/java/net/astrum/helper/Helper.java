@@ -19,6 +19,7 @@ import net.astrum.helper.hud.Metrics;
 import net.astrum.helper.mc.ConnectionWatch;
 import net.astrum.helper.mc.CrashWatch;
 import net.astrum.helper.mc.PackWatch;
+import net.astrum.helper.mc.StuckWatch;
 import net.astrum.helper.ui.Notice;
 import net.astrum.helper.ui.Notices;
 
@@ -64,6 +65,7 @@ public final class Helper {
         KbSync.init(Settings.dir(), () -> onMain(Helper::knownIssues));
         PackWatch.init();
         CrashWatch.init(Settings.dir());
+        StuckWatch.init(Settings.dir());
         Outbox.init(Settings.dir());
         // База обновляется вскоре после запуска и дальше раз в полчаса.
         BACKGROUND.schedule(KbSync::refresh, 4, TimeUnit.SECONDS);
@@ -120,6 +122,7 @@ public final class Helper {
             LATER.clear();
             knownIssues();
         }
+        if (started) StuckWatch.tick(platform.overlayFree());
         ConnectionWatch.tick(paused);
         PackWatch.tick();
         Metrics.tick();
@@ -208,7 +211,7 @@ public final class Helper {
                 case MOD_BLOCKED -> "Сервер не пустил из-за мода?";
                 default -> "Проблема с подключением?";
             };
-            case PACK -> "Проблема с ресурспаком?";
+            case PACK -> p.kind == Kind.PACK_STUCK ? "Игра зависала?" : "Проблема с ресурспаком?";
             case LAG -> "Сервер не отвечает?";
             case CRASH -> "В прошлый раз игра вылетела";
             case MODS -> "Найден проблемный мод";
@@ -226,7 +229,7 @@ public final class Helper {
             case CONNECT_RESET, RESET, CLOSED -> "Соединение оборвалось.";
             case CONNECT_OTHER -> "Подключиться не получилось.";
             case TIMEOUT -> "Связь с сервером пропала.";
-            case DECODE -> "Игра не поняла данные сервера.";
+            case DECODE -> p.outgoing() != null ? "Игра не смогла отправить пакет." : "Игра не поняла данные сервера.";
             case VERSION -> "Не подходит версия игры.";
             case AUTH -> "Не прошла проверка аккаунта.";
             case MOD_BLOCKED -> "Сервер не принял один из модов.";
@@ -240,6 +243,7 @@ public final class Helper {
             case PACK_REMOVED -> "Он выключился.";
             case PACK_OVERRIDDEN -> "Его перекрыл другой пак.";
             case PACK_SLOW -> "Качается слишком долго.";
+            case PACK_STUCK -> p.reason + ".";
             case CRASH -> "Разобраться, почему?";
             case KNOWN, MANUAL -> "";
         };
