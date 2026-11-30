@@ -5,6 +5,8 @@ import net.astrum.helper.hud.Metric;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 /** Вид и состав HUD производительности. */
@@ -80,6 +82,22 @@ public class HudConfig {
         }
     }
 
+    /** Как движется график. */
+    public enum GraphMotion implements Labeled {
+        FLOW("Плавная лента"), FRAMES("По кадрам"), SWEEP("Развёртка"), BARS("Столбики"), BAND("Кривая и разброс");
+
+        private final String label;
+
+        GraphMotion(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String label() {
+            return label;
+        }
+    }
+
     public String base = "card";
 
     public boolean visible;
@@ -117,6 +135,7 @@ public class HudConfig {
     public float lowWindow = 20;
 
     public boolean graph = true;
+    public GraphMotion graphMotion = GraphMotion.FLOW;
     public GraphStyle graphStyle = GraphStyle.AREA;
     public float graphWidth = 110;
     public float graphHeight = 26;
@@ -151,11 +170,73 @@ public class HudConfig {
         metrics.add(at, m);
     }
 
-    public void move(Metric m, int dir) {
-        int i = metrics.indexOf(m), j = i + dir;
-        if (i < 0 || j < 0 || j >= metrics.size()) return;
+    /** Мелкие числа рядом с FPS в карточке. */
+    public static boolean small(Metric m) {
+        return m == Metric.FRAME || m == Metric.LOW1 || m == Metric.LOW01;
+    }
+
+    /** Показатели, среди которых этот можно двигать: в карточке FPS и мелкие числа живут отдельно от строк. */
+    public List<Metric> lane(Metric m) {
+        if (layout == Layout.CARD && has(Metric.FPS)) {
+            if (m == Metric.FPS) return List.of(m);
+            List<Metric> out = new ArrayList<>();
+            for (Metric x : metrics) if (x != Metric.FPS && small(x) == small(m)) out.add(x);
+            return out;
+        }
+        return metrics;
+    }
+
+    /** Сдвинуть показатель на HUD; ложь — дальше некуда. */
+    public boolean move(Metric m, int dir) {
+        if (layout == Layout.AFTERBURNER) return moveInGroups(m, dir);
+        List<Metric> lane = lane(m);
+        int at = lane.indexOf(m), to = at + dir;
+        if (at < 0 || to < 0 || to >= lane.size()) return false;
+        int i = metrics.indexOf(m), j = metrics.indexOf(lane.get(to));
         metrics.set(i, metrics.get(j));
         metrics.set(j, m);
+        return true;
+    }
+
+    /** В виде Afterburner строка — группа: внутри неё показатель ходит вбок, с края уводит за собой всю строку. */
+    private boolean moveInGroups(Metric m, int dir) {
+        Map<Metric.Group, List<Metric>> groups = new LinkedHashMap<>();
+        for (Metric x : metrics) groups.computeIfAbsent(x.group, k -> new ArrayList<>()).add(x);
+        List<Metric> own = groups.get(m.group);
+        if (own == null) return false;
+        int at = own.indexOf(m), to = at + dir;
+        if (to >= 0 && to < own.size()) {
+            own.set(at, own.get(to));
+            own.set(to, m);
+        } else {
+            List<Metric.Group> order = new ArrayList<>(groups.keySet());
+            int g = order.indexOf(m.group), h = g + dir;
+            if (h < 0 || h >= order.size()) return false;
+            order.set(g, order.get(h));
+            order.set(h, m.group);
+            Map<Metric.Group, List<Metric>> sorted = new LinkedHashMap<>();
+            for (Metric.Group x : order) sorted.put(x, groups.get(x));
+            groups = sorted;
+        }
+        metrics = new ArrayList<>();
+        groups.values().forEach(metrics::addAll);
+        return true;
+    }
+
+    /** Можно ли сдвинуть ещё. */
+    public boolean canMove(Metric m, int dir) {
+        if (layout == Layout.AFTERBURNER) {
+            List<Metric> own = new ArrayList<>();
+            List<Metric.Group> order = new ArrayList<>();
+            for (Metric x : metrics) {
+                if (x.group == m.group) own.add(x);
+                if (!order.contains(x.group)) order.add(x.group);
+            }
+            int to = own.indexOf(m) + dir, g = order.indexOf(m.group) + dir;
+            return to >= 0 && to < own.size() || g >= 0 && g < order.size();
+        }
+        int to = lane(m).indexOf(m) + dir;
+        return to >= 0 && to < lane(m).size();
     }
 
     void fix() {
@@ -164,6 +245,12 @@ public class HudConfig {
         if (anchor == null) anchor = d.anchor;
         if (font == null) font = d.font;
         if (graphStyle == null) graphStyle = d.graphStyle;
+        if (graphMotion == null) graphMotion = d.graphMotion;
+        // До 0.3.2 столбики были видом линии.
+        if (graphStyle == GraphStyle.BARS) {
+            graphStyle = GraphStyle.AREA;
+            graphMotion = GraphMotion.BARS;
+        }
         if (metrics == null) metrics = d.metrics;
         Set<Metric> seen = EnumSet.noneOf(Metric.class);
         List<Metric> clean = new ArrayList<>();

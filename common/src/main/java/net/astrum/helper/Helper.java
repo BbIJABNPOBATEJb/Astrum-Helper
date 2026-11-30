@@ -265,12 +265,19 @@ public final class Helper {
 
     /** Полная проверка по кнопке или клавише. */
     public static void openManual() {
+        openManual(false);
+    }
+
+    /** @param send отправить отчёт сразу, как закончатся проверки: игрок сам нажал «Отправить отчёт» */
+    public static void openManual(boolean send) {
         Problem p = new Problem(Kind.MANUAL).phase(ConnectionWatch.phase()).reason("", "Проверка по просьбе игрока");
         if (ConnectionWatch.lastWasAstrum()) p.host(ConnectionWatch.host(), ConnectionWatch.port());
         else p.host(Kb.get().mainHost(), 25565);
         if (ConnectionWatch.onAstrum()) PackWatch.inspect();
         Env env = platform.env();
-        open(new Diagnosis(p, env));
+        Diagnosis d = new Diagnosis(p, env);
+        d.sendWhenDone = send;
+        open(d);
     }
 
     public static JsonObject preview(Diagnosis d, String code) {

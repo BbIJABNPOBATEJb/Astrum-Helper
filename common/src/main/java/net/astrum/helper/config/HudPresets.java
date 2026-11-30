@@ -78,7 +78,7 @@ public final class HudPresets {
             c.radius = 0;
             c.textShadow = true;
             c.labelColor = 0xFFFFFFFF;
-            c.graphStyle = HudConfig.GraphStyle.BARS;
+            c.graphMotion = HudConfig.GraphMotion.BARS;
             c.metrics = new ArrayList<>(List.of(Metric.FPS, Metric.LOW1, Metric.FRAME, Metric.CPU, Metric.GPU, Metric.HEAP, Metric.PING, Metric.TPS));
         });
         add("lab", "Всё сразу", "Все показатели в карточке", c -> {

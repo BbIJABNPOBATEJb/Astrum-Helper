@@ -86,5 +86,29 @@
         "stream": false
       }
     ]
+  },
+  "ui.hud_on": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/hud_on",
+        "stream": false
+      }
+    ]
+  },
+  "ui.hud_off": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/hud_off",
+        "stream": false
+      }
+    ]
+  },
+  "ui.bump": {
+    "sounds": [
+      {
+        "name": "astrumhelper:ui/bump",
+        "stream": false
+      }
+    ]
   }
 }

@@ -61,6 +61,42 @@ public enum Metric {
         this.hint = hint;
     }
 
+    /** Единица: место под неё занято всегда, даже пока значения нет. */
+    public String unit() {
+        return switch (this) {
+            case FPS -> "FPS";
+            case FRAME, PING, JITTER -> "мс";
+            case CPU, CPU_GAME, GPU, GC -> "%";
+            case CPU_CLOCK -> "ГГц";
+            case GPU_TEMP -> "°C";
+            case GPU_CLOCK -> "МГц";
+            case GPU_POWER -> "Вт";
+            case VRAM, RAM, HEAP -> "ГБ";
+            case ALLOC -> "МБ/с";
+            case PACKETS -> "/с";
+            case SILENCE -> "с";
+            default -> "";
+        };
+    }
+
+    /** Сколько места занимает обычное значение ({@code wide} — с запасом, где это не мешает виду). */
+    public String room(Metrics m, boolean wide) {
+        return switch (this) {
+            case FPS, LOW1, LOW01, CPU, CPU_GAME, GPU, GPU_POWER, PING, JITTER -> wide ? "000" : "00";
+            case GPU_TEMP -> "00";
+            case FRAME, TPS -> "00.0";
+            case GC, SILENCE -> wide ? "00.0" : "0.0";
+            case CPU_CLOCK -> "0.00";
+            case GPU_CLOCK -> "0000";
+            case ALLOC -> wide ? "0000" : "000";
+            case VRAM -> m.vramTotal > 0 ? "0.0/" + gb(m.vramTotal) : "00.0";
+            case RAM -> "0.0/" + (m.ramTotal > 0 ? gb(m.ramTotal) : "00");
+            case HEAP -> "0.0/" + gb(m.heapMax);
+            case PACKETS -> wide ? "↓000 ↑000" : "↓00 ↑00";
+            case CLOCK -> "00:00";
+        };
+    }
+
     /** Значение для показа: число, единица, 0…1 «насколько плохо» (или -1 — не раскрашивать), число для графика. */
     public record Value(String text, String unit, float bad, float graph) {
 

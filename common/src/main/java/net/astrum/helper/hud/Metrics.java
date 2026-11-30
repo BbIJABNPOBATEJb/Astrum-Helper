@@ -37,8 +37,8 @@ public final class Metrics {
     private final Map<Metric, float[]> history = new EnumMap<>(Metric.class);
     private final Map<Metric, Integer> heads = new EnumMap<>(Metric.class);
 
-    private static long lastUpdate;
-    private static long lastPing;
+    private static long lastUpdate = Long.MIN_VALUE / 2;
+    private static long lastPing = Long.MIN_VALUE / 2;
     private static volatile Thread sampler;
     private static volatile long wantedUntil;
     private static volatile float sCpu = -1, sCpuGame = -1, sRam = -1, sRamTotal = -1;
@@ -57,13 +57,13 @@ public final class Metrics {
     public static void tick() {
         HudConfig c = Settings.get().hud;
         if (!c.visible && System.currentTimeMillis() > wantedUntil) return;
-        long now = System.currentTimeMillis();
+        long now = FrameStats.clock.getAsLong() / 1_000_000;
         wantSampler();
-        if (ConnectionWatch.inPlay() && now - lastPing > 1000 && (c.has(Metric.PING) || c.has(Metric.JITTER))) {
+        if (ConnectionWatch.inPlay() && Math.abs(now - lastPing) > 1000 && (c.has(Metric.PING) || c.has(Metric.JITTER))) {
             lastPing = now;
             Helper.platform().sendPing();
         }
-        if (now - lastUpdate < c.updateMs) return;
+        if (now >= lastUpdate && now - lastUpdate < c.updateMs) return;
         lastUpdate = now;
         LIVE.update(c);
     }

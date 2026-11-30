@@ -19,6 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Один разбор: проблема, проверки и выводы. Проверки идут в фоне, выводы уточняются после каждой. */
 public final class Diagnosis {
 
+    /** Игрок попросил отчёт заранее: он уйдёт, как только проверки закончатся. */
+    public volatile boolean sendWhenDone;
+
     private static final ExecutorService POOL = Executors.newFixedThreadPool(5, r -> {
         Thread t = new Thread(r, "AstrumHelper-проверка");
         t.setDaemon(true);

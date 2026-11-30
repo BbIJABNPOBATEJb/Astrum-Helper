@@ -127,7 +127,8 @@ public final class GpuMonitor {
         Utilization u = new Utilization();
         if (nvml.nvmlDeviceGetUtilizationRates(device, u) == 0) load = u.gpu;
         IntByReference i = new IntByReference();
-        if (nvml.nvmlDeviceGetTemperature(device, 0, i) == 0) temp = i.getValue();
+        // На части ноутбуков датчик отвечает нулём — его просто нет.
+        if (nvml.nvmlDeviceGetTemperature(device, 0, i) == 0 && i.getValue() > 0) temp = i.getValue();
         if (nvml.nvmlDeviceGetClockInfo(device, 0, i) == 0) mhz = i.getValue();
         if (nvml.nvmlDeviceGetPowerUsage(device, i) == 0) watt = i.getValue() / 1000f;
         MemoryInfo m = new MemoryInfo();

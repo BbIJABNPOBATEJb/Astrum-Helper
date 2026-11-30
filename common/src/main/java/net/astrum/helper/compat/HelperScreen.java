@@ -2,6 +2,7 @@ package net.astrum.helper.compat;
 
 import net.astrum.helper.Helper;
 import net.astrum.helper.ui.Page;
+import net.astrum.helper.ui.Sounds;
 import net.minecraft.client.gui.screens.Screen;
 //? if >=26.1 {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,6 +18,7 @@ public class HelperScreen extends Screen {
 
     private final Screen parent;
     private Page page;
+    private boolean opened;
 
     public HelperScreen(Screen parent) {
         super(Mc.literal("Astrum Helper"));
@@ -38,6 +40,9 @@ public class HelperScreen extends Screen {
     @Override
     protected void init() {
         page.resize(width, height);
+        if (opened) return;
+        opened = true;
+        Sounds.play("open");
     }
 
     //? if >=26.1 {
@@ -105,6 +110,7 @@ public class HelperScreen extends Screen {
 
     @Override
     public void onClose() {
+        Sounds.play("close");
         Helper.platform().setScreen(parent);
     }
 }

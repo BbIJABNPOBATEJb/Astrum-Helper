@@ -5,11 +5,14 @@ import net.astrum.helper.config.HudConfig;
 import net.astrum.helper.config.Settings;
 import net.astrum.helper.render.Canvas;
 import net.astrum.helper.render.Colors;
+import net.astrum.helper.ui.Sounds;
 import net.astrum.helper.ui.Theme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +30,49 @@ public final class Hud {
     public static void toggle() {
         HudConfig c = Settings.get().hud;
         c.visible = !c.visible;
+        Sounds.play(c.visible ? "hud_on" : "hud_off");
         Settings.save();
+    }
+
+    // ---------- переезд показателей в предпросмотре
+
+    private static final class Slot {
+        private float x, y;
+        private long at;
+    }
+
+    private static final Map<Object, Slot> SLOTS = new HashMap<>();
+    private static HudConfig slotsFor;
+    private static HudConfig.Layout slotsLayout;
+    private static long slotsAt;
+    private static Metric lit, bumped;
+    private static int bumpDir;
+    private static long litAt, bumpAt;
+
+    /** Показатель только что сдвинули: подсветить, чтобы было видно какой. */
+    public static void moved(Metric m) {
+        lit = m;
+        litAt = System.nanoTime();
+        bumped = null;
+    }
+
+    /** Двигать дальше некуда: показатель упирается в край и отскакивает. */
+    public static void bump(Metric m, int dir) {
+        lit = bumped = m;
+        litAt = bumpAt = System.nanoTime();
+        bumpDir = dir;
+    }
+
+    /** 0…1…0 — насколько показатель сейчас вдавлен в край. */
+    public static float bumpForce(Metric m) {
+        if (m != bumped) return 0;
+        float t = (System.nanoTime() - bumpAt) / 1e9f;
+        if (t > 0.42f) return 0;
+        return t < 0.07f ? t / 0.07f : (float) (Math.exp(-(t - 0.07f) * 13) * Math.cos((t - 0.07f) * 26));
+    }
+
+    public static int bumpDirection() {
+        return bumpDir;
     }
 
     public static void renderOverlay(Canvas c, boolean inMenu) {
@@ -108,15 +153,84 @@ public final class Hud {
         c.pop();
     }
 
+    private record Wide(String text, long until) {
+    }
+
+    /** Ширины текстов по шрифтам; после смены паков шрифт мог поменяться, поэтому время от времени забываются. */
+    @SuppressWarnings("unchecked")
+    private static final Map<String, Float>[] WIDTHS = new Map[HudConfig.FontKind.values().length * 2];
+    private static long widthsAt;
+
+    static {
+        for (int i = 0; i < WIDTHS.length; i++) WIDTHS[i] = new HashMap<>();
+    }
+
+    private static void freshWidths() {
+        long now = System.currentTimeMillis();
+        if (now - widthsAt < 5000) return;
+        widthsAt = now;
+        for (Map<String, Float> m : WIDTHS) m.clear();
+    }
+
+    private static final Map<Metric, Wide> WIDE = new EnumMap<>(Metric.class);
+
     private static final class Draw {
 
         private final HudConfig cfg;
         private final Metrics m;
         private final Font font = Theme.font();
+        private final boolean live;
 
         Draw(HudConfig cfg, Metrics m) {
             this.cfg = cfg;
             this.m = m;
+            freshWidths();
+            live = suppressed && cfg == Settings.get().hud;
+        }
+
+        /** Где показатель сейчас: после смены порядка он плавно едет на новое место. */
+        private float[] place(Object key, float x, float y) {
+            if (!live) return new float[]{x, y};
+            long now = System.nanoTime();
+            if (slotsFor != cfg || slotsLayout != cfg.layout || now - slotsAt > 600_000_000L) {
+                SLOTS.clear();
+                slotsFor = cfg;
+                slotsLayout = cfg.layout;
+            }
+            slotsAt = now;
+            Slot s = SLOTS.get(key);
+            if (s == null) {
+                SLOTS.put(key, s = new Slot());
+                s.x = x;
+                s.y = y;
+            } else {
+                float k = 1 - (float) Math.exp(-Math.min(0.1f, (now - s.at) / 1e9f) * 13);
+                s.x += (x - s.x) * k;
+                s.y += (y - s.y) * k;
+            }
+            s.at = now;
+            float f = key instanceof Metric mt ? bumpForce(mt) * bumpDir * 4 : 0;
+            boolean side = cfg.layout == HudConfig.Layout.LINE || cfg.layout == HudConfig.Layout.TILES;
+            return new float[]{s.x + (side ? f : 0), s.y + (side ? 0 : f)};
+        }
+
+        /** Подсветка сдвинутого показателя и «стенка», в которую он упёрся. */
+        private void mark(Canvas c, Metric mt, float x0, float y0, float x1, float y1) {
+            if (!live || mt != lit) return;
+            float a = 1 - (System.nanoTime() - litAt) / 1.1e9f;
+            if (a <= 0) return;
+            int col = mt == bumped ? cfg.badColor : mt.group.color(cfg);
+            Theme.rrect(c, x0 - 2.5f, y0 - 1.2f, x1 + 2.5f, y1 + 0.8f, 3, Colors.alpha(col, 0.30f * Math.min(1, a * 1.6f)));
+            if (mt != bumped) return;
+            // Стенка стоит на месте, показатель в неё въезжает и отскакивает.
+            float wall = Math.min(1, a * 1.8f), f = bumpForce(mt) * bumpDir * 4;
+            if (cfg.layout == HudConfig.Layout.LINE || cfg.layout == HudConfig.Layout.TILES) {
+                float x = bumpDir < 0 ? x0 - f - 7.5f : x1 - f + 6.5f;
+                Theme.rrect(c, x, y0 - 2, x + 1, y1 + 2, 0.5f, Colors.alpha(cfg.badColor, wall));
+            } else {
+                float y = bumpDir < 0 ? y0 - f - 6.2f : y1 - f + 4.9f;
+                Theme.rrect(c, x0 - 2, y, x1 + 2, y + 1, 0.5f, Colors.alpha(cfg.badColor, wall));
+            }
         }
 
         private Component comp(String s, boolean bold) {
@@ -128,7 +242,14 @@ public final class Hud {
         }
 
         private float width(String s, boolean bold, float k) {
-            return font.width(comp(s, bold)) * k;
+            if (s.isEmpty()) return 0;
+            Map<String, Float> cache = WIDTHS[cfg.font.ordinal() * 2 + (bold ? 1 : 0)];
+            Float w = cache.get(s);
+            if (w == null) {
+                if (cache.size() > 800) cache.clear();
+                cache.put(s, w = (float) font.width(comp(s, bold)));
+            }
+            return w * k;
         }
 
         private void text(Canvas c, String s, float x, float y, float k, int color, boolean bold) {
@@ -139,11 +260,34 @@ public final class Hud {
             c.pop();
         }
 
-        /** Числа не должны «дрожать»: место под них считаем по самым широким цифрам. */
-        private String stable(String s) {
+        private static String zeros(String s) {
             StringBuilder sb = new StringBuilder();
             for (char ch : s.toCharArray()) sb.append(Character.isDigit(ch) ? '0' : ch);
             return sb.toString();
+        }
+
+        /**
+         * Место под число. HUD не должен дёргаться, когда знаков становится больше или меньше: место постоянное,
+         * а если число всё-таки не влезло, то расширяется сразу, а сужается только через полминуты.
+         */
+        private float room(Metric mt, boolean wide, float k) {
+            float base = width(mt.room(m, wide), true, k);
+            String now = zeros(m.value(mt).text());
+            float need = width(now, true, k);
+            Wide w = WIDE.get(mt);
+            long t = System.currentTimeMillis();
+            if (need > base && (w == null || t > w.until || now.length() >= w.text.length())) WIDE.put(mt, w = new Wide(now, t + 30_000));
+            if (w != null && t <= w.until) base = Math.max(base, width(w.text, true, k));
+            return Math.max(base, need);
+        }
+
+        private String unit(Metric mt) {
+            return cfg.units ? mt.unit() : "";
+        }
+
+        private float unitRoom(Metric mt, float gap, float k) {
+            String u = unit(mt);
+            return u.isEmpty() ? 0 : gap + width(u, false, k);
         }
 
         private int color(Metric.Value v, Metric mt) {
@@ -152,56 +296,48 @@ public final class Hud {
             return v.bad() < 0.5f ? Colors.mix(cfg.valueColor, cfg.warnColor, v.bad() * 2) : Colors.mix(cfg.warnColor, cfg.badColor, (v.bad() - 0.5f) * 2);
         }
 
-        private String unit(Metric.Value v) {
-            return cfg.units ? v.unit() : "";
-        }
-
         // ---------- карточка
 
         float[] card(Canvas c) {
             float y = 0, w = cfg.graph ? cfg.graphWidth : 60;
             boolean head = cfg.has(Metric.FPS);
-            List<Metric> rows = new ArrayList<>(cfg.metrics);
-            List<Metric> small = new ArrayList<>();
-            if (head) {
-                rows.remove(Metric.FPS);
-                for (Metric x : new Metric[]{Metric.FRAME, Metric.LOW1, Metric.LOW01}) if (rows.remove(x)) small.add(x);
+            List<Metric> rows = new ArrayList<>(), small = new ArrayList<>();
+            for (Metric x : cfg.metrics) {
+                if (head && x == Metric.FPS) continue;
+                (head && HudConfig.small(x) ? small : rows).add(x);
             }
             float lw = 0, vw = 0;
             for (Metric r : rows) {
-                Metric.Value v = m.value(r);
                 lw = Math.max(lw, width(r.label, false, 0.9f));
-                vw = Math.max(vw, width(stable(v.text()), true, 0.9f) + (unit(v).isEmpty() ? 0 : 2.5f + width(unit(v), false, 0.7f)));
+                vw = Math.max(vw, room(r, true, 0.9f) + unitRoom(r, 2.5f, 0.7f));
             }
             w = Math.max(w, lw + vw + 16);
-            float headW = 0;
+            float fpsW = 0, sLabel = 0, sValue = 0, sUnit = 0;
             if (head) {
-                Metric.Value v = m.value(Metric.FPS);
-                headW = width(stable(v.text()), true, 2f) + 3 + width("FPS", false, 0.75f);
-                float sw = 0;
+                fpsW = room(Metric.FPS, false, 2f);
                 for (Metric s : small) {
-                    Metric.Value sv = m.value(s);
-                    sw = Math.max(sw, width(s.label, false, 0.7f) + 4 + width(stable(sv.text()), true, 0.8f) + (unit(sv).isEmpty() ? 0 : 2 + width(unit(sv), false, 0.62f)));
+                    sLabel = Math.max(sLabel, width(s.label, false, 0.7f));
+                    sValue = Math.max(sValue, room(s, false, 0.8f));
+                    sUnit = Math.max(sUnit, unitRoom(s, 2, 0.62f));
                 }
-                w = Math.max(w, headW + (small.isEmpty() ? 0 : sw + 12));
+                w = Math.max(w, fpsW + 3 + width("FPS", false, 0.75f) + (small.isEmpty() ? 0 : sLabel + 4 + sValue + sUnit + 12));
             }
             if (head) {
                 if (c != null) {
                     Metric.Value v = m.value(Metric.FPS);
-                    text(c, v.text(), 0, -1, 2f, cfg.colorByValue && v.bad() > 0.02f ? color(v, Metric.FPS) : cfg.fpsColor, true);
-                    text(c, "FPS", width(v.text(), true, 2f) + 3, 8.5f, 0.75f, cfg.labelColor, false);
+                    float[] at = place(Metric.FPS, 0, 0);
+                    mark(c, Metric.FPS, at[0], at[1], at[0] + fpsW + 3 + width("FPS", false, 0.75f), at[1] + 15);
+                    text(c, v.text(), at[0] + fpsW - width(v.text(), true, 2f), at[1] - 1, 2f, cfg.colorByValue && v.bad() > 0.02f ? color(v, Metric.FPS) : cfg.fpsColor, true);
+                    text(c, "FPS", at[0] + fpsW + 3, at[1] + 8.5f, 0.75f, cfg.labelColor, false);
                     float sy = small.size() == 1 ? 8 : small.size() == 2 ? 1.5f : -1.5f;
                     for (Metric s : small) {
                         Metric.Value sv = m.value(s);
-                        float right = w;
-                        if (!unit(sv).isEmpty()) {
-                            float uw = width(unit(sv), false, 0.62f);
-                            text(c, unit(sv), right - uw, sy + 1.4f, 0.62f, cfg.labelColor, false);
-                            right -= uw + 2;
-                        }
-                        float tw = width(sv.text(), true, 0.8f);
-                        text(c, sv.text(), right - tw, sy, 0.8f, color(sv, s), true);
-                        text(c, s.label, right - tw - 4 - width(s.label, false, 0.7f), sy + 0.8f, 0.7f, cfg.labelColor, false);
+                        float[] p = place(s, w, sy);
+                        float ux = p[0] - sUnit, vx = ux - sValue;
+                        mark(c, s, vx - 4 - sLabel, p[1], p[0], p[1] + 7);
+                        if (!unit(s).isEmpty()) text(c, unit(s), ux + 2, p[1] + 1.4f, 0.62f, cfg.labelColor, false);
+                        text(c, sv.text(), ux - width(sv.text(), true, 0.8f), p[1], 0.8f, color(sv, s), true);
+                        text(c, s.label, vx - 4 - width(s.label, false, 0.7f), p[1] + 0.8f, 0.7f, cfg.labelColor, false);
                         sy += 8f;
                     }
                 }
@@ -215,15 +351,13 @@ public final class Hud {
             for (Metric r : rows) {
                 if (c != null) {
                     Metric.Value v = m.value(r);
-                    Theme.rrect(c, 0, y + 2.2f, 2, y + 7.2f, 1, r.group.color(cfg));
-                    text(c, r.label, 5, y + 0.4f, 0.9f, cfg.labelColor, false);
-                    float right = w;
-                    if (!unit(v).isEmpty()) {
-                        float uw = width(unit(v), false, 0.7f);
-                        text(c, unit(v), right - uw, y + 1.8f, 0.7f, cfg.labelColor, false);
-                        right -= uw + 2.5f;
-                    }
-                    text(c, v.text(), right - width(v.text(), true, 0.9f), y + 0.4f, 0.9f, color(v, r), true);
+                    float[] p = place(r, 0, y);
+                    float ry = p[1], right = w - unitRoom(r, 2.5f, 0.7f);
+                    mark(c, r, 0, ry, w, ry + 9);
+                    Theme.rrect(c, 0, ry + 2.2f, 2, ry + 7.2f, 1, r.group.color(cfg));
+                    text(c, r.label, 5, ry + 0.4f, 0.9f, cfg.labelColor, false);
+                    if (!unit(r).isEmpty()) text(c, unit(r), right + 2.5f, ry + 1.8f, 0.7f, cfg.labelColor, false);
+                    text(c, v.text(), right - width(v.text(), true, 0.9f), ry + 0.4f, 0.9f, color(v, r), true);
                 }
                 y += row;
             }
@@ -252,26 +386,25 @@ public final class Hud {
             for (Map.Entry<Metric.Group, List<Metric>> e : groups.entrySet()) {
                 int col = e.getKey().color(cfg);
                 if (c != null) {
-                    text(c, title(e.getKey()), 0, y, 1f, col, true);
+                    text(c, title(e.getKey()), 0, place(e.getKey(), 0, y)[1], 1f, col, true);
                     float x = labelW;
                     for (int i = 0; i < e.getValue().size(); i++) {
                         Metric mt = e.getValue().get(i);
                         Metric.Value v = m.value(mt);
                         String sub = sub(mt);
-                        float cx = x;
                         float vw = width(v.text(), true, 1f);
-                        float unitW = suffixWidth(mt, v);
-                        // Числа выравниваются по правому краю колонки, единицы — сразу за ними.
-                        float right = x + cols.get(i);
-                        float vx = right - unitW - vw;
+                        // Числа выравниваются по правому краю колонки, единицы — сразу за ними, на постоянном месте.
+                        float[] at = place(mt, x, y);
+                        float ux = at[0] + cols.get(i) - suffixWidth(mt), ry = at[1];
+                        mark(c, mt, at[0], ry, at[0] + cols.get(i), ry + 9);
                         int vc = cfg.colorByValue ? color(v, mt) : col;
-                        text(c, v.text(), Math.max(cx, vx), y, 1f, vc, true);
-                        float ux = Math.max(cx, vx) + vw + 1.5f;
-                        if (!unit(v).isEmpty()) {
-                            text(c, unit(v), ux, y - 0.2f, 0.68f, vc, false);
-                            ux += width(unit(v), false, 0.68f) + 1.5f;
+                        text(c, v.text(), ux - vw, ry, 1f, vc, true);
+                        ux += 1.5f;
+                        if (!unit(mt).isEmpty()) {
+                            text(c, unit(mt), ux, ry - 0.2f, 0.68f, vc, false);
+                            ux += width(unit(mt), false, 0.68f) + 1.5f;
                         }
-                        if (!sub.isEmpty()) text(c, sub, ux, y + 3.2f, 0.58f, cfg.labelColor, false);
+                        if (!sub.isEmpty()) text(c, sub, ux, ry + 3.2f, 0.58f, cfg.labelColor, false);
                         x += cols.get(i) + 8;
                     }
                 }
@@ -313,18 +446,14 @@ public final class Hud {
             };
         }
 
-        private float suffixWidth(Metric mt, Metric.Value v) {
-            float w = 0;
-            if (!unit(v).isEmpty()) w += 1.5f + width(unit(v), false, 0.68f);
+        private float suffixWidth(Metric mt) {
+            float w = unitRoom(mt, 1.5f, 0.68f);
             if (!sub(mt).isEmpty()) w += 1.5f + width(sub(mt), false, 0.58f);
             return w;
         }
 
         private float cellWidth(Metric mt) {
-            Metric.Value v = m.value(mt);
-            String widest = stable(v.text());
-            if (mt == Metric.FPS || mt == Metric.LOW1 || mt == Metric.LOW01 || mt == Metric.CPU || mt == Metric.GPU) widest = widest.length() < 3 ? "000" : widest;
-            return width(widest, true, 1f) + suffixWidth(mt, v);
+            return room(mt, true, 1f) + suffixWidth(mt);
         }
 
         // ---------- строка
@@ -340,17 +469,15 @@ public final class Hud {
                 }
                 first = false;
                 boolean own = mt == Metric.FPS || mt == Metric.CLOCK || mt == Metric.FRAME;
-                if (!own) {
-                    if (c != null) text(c, mt.label, x, 0.8f, 0.85f, mt.group.color(cfg), false);
-                    x += width(mt.label, false, 0.85f) + 3;
+                float lw = own ? 0 : width(mt.label, false, 0.85f) + 3, vw = room(mt, false, 0.95f), uw = unitRoom(mt, 1.5f, 0.7f);
+                if (c != null) {
+                    float px = place(mt, x, 0)[0];
+                    mark(c, mt, px, 0, px + lw + vw + uw, 9);
+                    if (!own) text(c, mt.label, px, 0.8f, 0.85f, mt.group.color(cfg), false);
+                    text(c, v.text(), px + lw + vw - width(v.text(), true, 0.95f), 0.3f, 0.95f, mt == Metric.FPS && !(v.bad() > 0.02f && cfg.colorByValue) ? cfg.fpsColor : color(v, mt), true);
+                    if (!unit(mt).isEmpty()) text(c, unit(mt), px + lw + vw + 1.5f, 1.9f, 0.7f, cfg.labelColor, false);
                 }
-                float vw = width(stable(v.text()), true, 0.95f);
-                if (c != null) text(c, v.text(), x + vw - width(v.text(), true, 0.95f), 0.3f, 0.95f, mt == Metric.FPS && !(v.bad() > 0.02f && cfg.colorByValue) ? cfg.fpsColor : color(v, mt), true);
-                x += vw;
-                if (!unit(v).isEmpty()) {
-                    if (c != null) text(c, unit(v), x + 1.5f, 1.9f, 0.7f, cfg.labelColor, false);
-                    x += 1.5f + width(unit(v), false, 0.7f);
-                }
+                x += lw + vw + uw;
             }
             if (cfg.graph) {
                 float gh = Math.min(cfg.graphHeight, 14);
@@ -367,22 +494,21 @@ public final class Hud {
             int n = cfg.metrics.size();
             int cols = n <= 3 ? Math.max(1, n) : n <= 8 ? 2 : 3;
             float tw = 58, th = cfg.sparklines ? 34 : 24, gap = 3 + cfg.rowGap * 0.5f;
-            for (Metric mt : cfg.metrics) {
-                Metric.Value v = m.value(mt);
-                tw = Math.max(tw, width(stable(v.text()), true, 1.35f) + 3 + width(unit(v), false, 0.7f) + 12);
-            }
+            for (Metric mt : cfg.metrics) tw = Math.max(tw, room(mt, false, 1.35f) + unitRoom(mt, 2.5f, 0.7f) + 12);
             int i = 0;
             for (Metric mt : cfg.metrics) {
                 if (c != null) {
                     Metric.Value v = m.value(mt);
-                    float x = (i % cols) * (tw + gap) - cfg.padding, y = (i / cols) * (th + gap) - cfg.padding;
+                    float[] at = place(mt, (i % cols) * (tw + gap) - cfg.padding, (i / cols) * (th + gap) - cfg.padding);
+                    float x = at[0], y = at[1], vw = room(mt, false, 1.35f);
                     if ((cfg.border >>> 24) != 0) Theme.rrect(c, x - 0.5f, y - 0.5f, x + tw + 0.5f, y + th + 0.5f, cfg.radius + 0.5f, cfg.border);
                     Theme.rrect(c, x, y, x + tw, y + th, cfg.radius, cfg.background);
+                    mark(c, mt, x + 3, y + 2, x + tw - 3, y + th - 2);
                     int gc = mt.group.color(cfg);
                     Theme.circle(c, x + 8, y + 7.5f, 1.8f, gc);
                     text(c, mt.label, x + 12, y + 4, 0.72f, cfg.labelColor, false);
                     text(c, v.text(), x + 6, y + 10.5f, 1.35f, color(v, mt), true);
-                    text(c, unit(v), x + 6 + width(v.text(), true, 1.35f) + 2.5f, y + 15.5f, 0.7f, cfg.labelColor, false);
+                    text(c, unit(mt), x + 6 + vw + 2.5f, y + 15.5f, 0.7f, cfg.labelColor, false);
                     if (cfg.sparklines) spark(c, mt == Metric.FRAME ? null : m.history(mt, 40), x + 6, y + 24, tw - 12, 6.5f, gc);
                 }
                 i++;
@@ -393,8 +519,7 @@ public final class Hud {
 
         private void spark(Canvas c, float[] h, float x, float y, float w, float hgt, int color) {
             if (h == null) {
-                h = new float[40];
-                Metrics.FRAMES.columns(h, cfg.graphSeconds);
+                h = new Graph(cfg).history(40);
             }
             float min = Float.MAX_VALUE, max = -Float.MAX_VALUE;
             for (float v : h) {
@@ -414,28 +539,7 @@ public final class Hud {
         // ---------- график времени кадра
 
         private void graph(Canvas c, float x, float y, float w, float h) {
-            int n = (int) Math.max(20, Math.min(260, w * 1.5f));
-            float[] v = new float[n];
-            Metrics.FRAMES.columns(v, cfg.graphSeconds);
-            float max = cfg.graphMax;
-            if (max <= 1) {
-                // Одиночный пик не должен сплющить весь график: верх берём по основной массе кадров, пик упрётся в край.
-                float[] sorted = new float[n];
-                int k = 0;
-                for (float f : v) if (!Float.isNaN(f)) sorted[k++] = f;
-                java.util.Arrays.sort(sorted, 0, k);
-                float peak = k == 0 ? 0 : sorted[Math.min(k - 1, (int) (k * 0.96f))] * 1.35f;
-                max = peak < 12 ? 14 : peak < 22 ? 24 : peak < 38 ? 42 : peak < 70 ? 76 : peak < 140 ? 150 : 300;
-            }
-            Theme.rrect(c, x, y, x + w, y + h, 3, 0x22FFFFFF & 0x18FFFFFF | 0x10000000);
-            if (cfg.graphTarget) {
-                for (float t : new float[]{16.67f, 33.33f}) {
-                    if (t >= max * 0.96f) continue;
-                    float ty = y + h - h * t / max;
-                    Theme.rrect(c, x, ty - 0.25f, x + w, ty + 0.25f, 0, 0x2EFFFFFF);
-                }
-            }
-            plot(c, v, x, y, w, h, 0, max, cfg.fpsColor, cfg.graphStyle);
+            new Graph(cfg).draw(c, x, y, w, h);
         }
 
         /**

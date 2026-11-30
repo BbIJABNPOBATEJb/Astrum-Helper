@@ -46,8 +46,26 @@ public final class SettingsPage extends Page implements Rows.Host {
     private final Runnable close;
     private final Map<Tab, List<Rows.Row>> tabs = new EnumMap<>(Tab.class);
     private final Rows.Toggle hudSwitch = new Rows.Toggle("HUD на экране", s -> s.hud.visible, (s, v) -> s.hud.visible = v);
+    /** Размер вынесен ещё и на вкладку предпросмотра: его ищут чаще всего. */
+    private final Rows.Slider sizeRow = new Rows.Slider("Размер", 0.4f, 3f, 0.05f, "×", s -> s.hud.scale, (s, v) -> s.hud.scale = v) {
+        @Override
+        protected float controlWidth() {
+            return w < 150 ? w - 20 : Math.max(74, w - 48 - Theme.width(Theme.ui(key)));
+        }
+
+        @Override
+        protected float resetX() {
+            return w < 150 ? x + w + 100 : super.resetX();
+        }
+
+        @Override
+        protected void label(Canvas c, Rows.Ctx ctx) {
+            if (w >= 150) super.label(c, ctx);
+        }
+    };
     private final Button done;
     private final Button check;
+    private final Button send;
     private Tab tab = lastTab;
     private float sideW, listX0, listX1, listY0, listY1;
     private float scroll, scrollTarget, tabHl = -1, hlAlpha, hlX0, hlY0, hlX1, hlY1, resetHover;
@@ -62,10 +80,8 @@ public final class SettingsPage extends Page implements Rows.Host {
 
     public SettingsPage(Runnable close) {
         this.close = close;
-        done = new Button("Готово", Theme.BLUE, -1, () -> {
-            Sounds.play("close");
-            close.run();
-        });
+        done = new Button("Закрыть", Theme.BLUE, -1, close);
+        send = new Button("Отправить отчёт", 0xFFE0702A, Icons.SEND, () -> Helper.openManual(true));
         check = new Button("Проверить игру", Theme.GREEN, Icons.SHIELD, Helper::openManual);
         for (Tab t : Tab.values()) tabs.put(t, build(t));
         scroll = scrollTarget = SCROLLS.getOrDefault(tab, 0f);
@@ -146,7 +162,7 @@ public final class SettingsPage extends Page implements Rows.Host {
                 for (Metric m : Metric.values()) {
                     if (m.group != g) {
                         g = m.group;
-                        r.add(header(g.title));
+                        r.add(new MetricHeader(g.title));
                     }
                     r.add(new MetricRow(m));
                 }
@@ -154,10 +170,14 @@ public final class SettingsPage extends Page implements Rows.Host {
             case GRAPH -> {
                 r.add(header("График времени кадра"));
                 r.add(toggle("Показывать", s -> s.hud.graph, (s, v) -> s.hud.graph = v, "Ровная линия — игра плавная, пики — подвисания."));
-                r.add(new Rows.Cycle<>("Вид", HudConfig.GraphStyle.values(), s -> s.hud.graphStyle, (s, v) -> s.hud.graphStyle = v).desc("Как рисовать график."));
+                r.add(new Rows.Cycle<>("Вариант", HudConfig.GraphMotion.values(), s -> s.hud.graphMotion, (s, v) -> s.hud.graphMotion = v)
+                        .desc("Лента едет ровно. По кадрам — как Afterburner. Развёртка стоит на месте, бежит только метка."));
+                r.add(toggle("Заливка под линией", s -> s.hud.graphStyle == HudConfig.GraphStyle.AREA, (s, v) -> s.hud.graphStyle = v ? HudConfig.GraphStyle.AREA : HudConfig.GraphStyle.LINE,
+                        "Для ленты и развёртки.").needs("Вариант: лента или развёртка", s -> s.hud.graphMotion == HudConfig.GraphMotion.FLOW || s.hud.graphMotion == HudConfig.GraphMotion.SWEEP,
+                        s -> s.hud.graphMotion = HudConfig.GraphMotion.FLOW));
                 r.add(slider("Ширина", 40, 300, 1, "", s -> s.hud.graphWidth, (s, v) -> s.hud.graphWidth = v, "Ширина графика."));
                 r.add(slider("Высота", 10, 100, 1, "", s -> s.hud.graphHeight, (s, v) -> s.hud.graphHeight = v, "Высота графика."));
-                r.add(slider("Длина", 1, 20, 0.5f, " с", s -> s.hud.graphSeconds, (s, v) -> s.hud.graphSeconds = v, "Сколько секунд помещается."));
+                r.add(slider("Длина", 1, 20, 0.5f, " с", s -> s.hud.graphSeconds, (s, v) -> s.hud.graphSeconds = v, "Сколько секунд помещается (кроме варианта «По кадрам»)."));
                 r.add(slider("Верх", 0, 200, 1, " мс", s -> s.hud.graphMax, (s, v) -> s.hud.graphMax = v, "Верхняя граница; 0 — подбирается сама."));
                 r.add(toggle("Линии 60 и 30 FPS", s -> s.hud.graphTarget, (s, v) -> s.hud.graphTarget = v, "Отметки 16,7 и 33,3 мс."));
                 r.add(header("Плитки"));
@@ -173,7 +193,7 @@ public final class SettingsPage extends Page implements Rows.Host {
                 r.add(toggle("Проблемные моды", s -> s.helper.mods, (s, v) -> s.helper.mods = v, "Если известно, что один из ваших модов что-то ломает.").needs("Показывать уведомления", s -> s.helper.notices, s -> s.helper.notices = true));
                 r.add(new Rows.Button("Вернуть скрытые предупреждения", Theme.BLUE, () -> Settings.get().helper.hiddenIssues.clear()).desc("Снова показывать то, про что вы просили не напоминать."));
                 r.add(header("Звук"));
-                r.add(toggle("Звуки", s -> s.helper.sounds, (s, v) -> s.helper.sounds = v, "Звуки уведомлений и экранов мода."));
+                r.add(toggle("Звуки", s -> s.helper.sounds, (s, v) -> s.helper.sounds = v, "Звуки уведомлений, экранов мода и показа HUD."));
                 r.add(slider("Громкость", 0, 1, 0.05f, "", s -> s.helper.volume, (s, v) -> s.helper.volume = v, "Громкость звуков мода."));
                 r.add(header("База решений"));
                 r.add(new Rows.Button("Обновить базу", Theme.BLUE, () -> Helper.background(KbSync::refresh)).desc("База известных проблем сама обновляется с сервера Astrum раз в полчаса."));
@@ -256,51 +276,147 @@ public final class SettingsPage extends Page implements Rows.Host {
         }
     }
 
+    /** Заголовок группы показателей: что делают стрелки и переключатель справа. */
+    private static final class MetricHeader extends Rows.Header {
+
+        MetricHeader(String key) {
+            super(key);
+        }
+
+        @Override
+        public void render(Canvas c, Rows.Host host, Rows.Ctx ctx) {
+            super.render(c, host, ctx);
+            caption(c, "место", x + w - 59);
+            caption(c, "показ", x + w - 23);
+        }
+
+        private void caption(Canvas c, String t, float cx) {
+            Component k = Theme.ui(t);
+            Theme.scaled(c, k, cx - Theme.width(k) * 0.35f, y + 13.5f, 0.7f, Theme.TEXT2);
+        }
+    }
+
     private final class MetricRow extends Rows.Toggle {
         private final Metric metric;
+        private final long[] pressed = new long[2];
+        private boolean blocked;
 
         MetricRow(Metric m) {
             super(m.label, s -> s.hud.has(m), (s, v) -> s.hud.set(m, v));
             metric = m;
-            desc = m.hint + ".";
+        }
+
+        @Override
+        public String descKey() {
+            HudConfig c = Settings.get().hud;
+            if (!c.has(metric)) return metric.hint + ".";
+            return metric.hint + ". Стрелки меняют место на HUD, сейчас " + (place(c) + 1) + " из " + lane(c).size() + ".";
+        }
+
+        private List<Metric> lane(HudConfig c) {
+            return c.layout == HudConfig.Layout.AFTERBURNER ? c.metrics : c.lane(metric);
+        }
+
+        private int place(HudConfig c) {
+            return lane(c).indexOf(metric);
         }
 
         @Override
         protected float controlWidth() {
-            return 92;
+            return Settings.get().hud.has(metric) ? w < 200 ? 76 : 108 : 60;
+        }
+
+        private float arrowX(int i) {
+            return x + w - 71 + i * 24;
+        }
+
+        private boolean overArrow(double mx, double my, int i) {
+            return Theme.in(mx, my, arrowX(i) - 8, y, arrowX(i) + 8, y + height);
         }
 
         @Override
         protected void control(Canvas c, Rows.Host host, Rows.Ctx ctx) {
             super.control(c, host, ctx);
-            if (!Settings.get().hud.has(metric)) return;
-            Metric.Value v = metric.read(Metrics.get());
-            Component t = Theme.ui(v.text() + (v.unit().isEmpty() ? "" : " " + v.unit()));
-            float right = x + w - 70;
-            Theme.small(c, t, right - Theme.width(t) * 0.8f, y + height / 2f - 3.5f, Theme.TEXT2);
-            for (int i = 0; i < 2; i++) {
-                float cx = x + w - 60 + i * 14, cy = y + height / 2f;
-                boolean over = ctx.hovered && Theme.in(ctx.mx, ctx.my, cx - 7, y, cx + 7, y + height);
-                Theme.circle(c, cx, cy, 6, over ? 0xFF48484A : 0xFF2E2E31);
-                Theme.icon(c, i == 0 ? Icons.UP : Icons.DOWN, cx, cy, 7, over ? Theme.TEXT : Theme.TEXT2);
+            HudConfig cfg = Settings.get().hud;
+            if (!cfg.has(metric)) return;
+            if (w >= 200) {
+                Metric.Value v = metric.read(Metrics.get());
+                Component t = Theme.ui(v.text() + (v.unit().isEmpty() ? "" : " " + v.unit()));
+                Theme.small(c, t, x + w - 83 - Theme.width(t) * 0.8f, y + height / 2f - 3.5f, Theme.TEXT2);
             }
+            float cy = y + height / 2f;
+            Component n = Theme.ui(String.valueOf(place(cfg) + 1));
+            Theme.scaled(c, n, arrowX(0) + 12 - Theme.width(n) * 0.39f, cy - 3.4f, 0.78f, Theme.TEXT2);
+            for (int i = 0; i < 2; i++) {
+                int dir = i == 0 ? -1 : 1;
+                boolean can = cfg.canMove(metric, dir), over = ctx.hovered && overArrow(ctx.mx, ctx.my, i);
+                float t = pressed[i] == 0 ? 9 : (System.nanoTime() - pressed[i]) / 1e9f, dx = 0, dy = 0, red = 0;
+                if (t < 0.5f && blocked) {
+                    // Упёрлись: стрелка дёргается о стенку и краснеет.
+                    dy = dir * 2.2f * (float) (Math.exp(-t * 11) * Math.cos(t * 34));
+                    red = 1 - t / 0.5f;
+                } else if (t < 0.35f) {
+                    dy = dir * 3f * (float) (Math.exp(-t * 12) * Math.sin(Math.min(1, t / 0.06f) * Math.PI / 2));
+                }
+                float ax = arrowX(i) + dx, ay = cy + dy;
+                int bg = Theme.mix(over ? 0xFF58585C : ctx.hovered ? 0xFF3E3E42 : 0xFF2E2E31, Theme.RED, red * 0.8f);
+                Theme.circle(c, ax, ay, 6.5f, bg);
+                Theme.icon(c, i == 0 ? Icons.UP : Icons.DOWN, ax, ay, 7, red > 0.1f ? 0xFFFFFFFF : !can ? Theme.TEXT3 : over ? Theme.TEXT : Theme.TEXT2);
+                if (over) tip(tipText(cfg, dir, can), arrowX(i), y + 3);
+            }
+        }
+
+        private String tipText(HudConfig c, int dir, boolean can) {
+            boolean card = c.layout == HudConfig.Layout.CARD;
+            if (card && metric == Metric.FPS) return "FPS всегда наверху карточки";
+            if (!can) return dir < 0 ? "Дальше некуда: уже первый" : "Дальше некуда: уже последний";
+            return dir < 0 ? card ? "Выше на HUD" : "Раньше на HUD" : card ? "Ниже на HUD" : "Позже на HUD";
         }
 
         @Override
         protected boolean clickControl(Rows.Host host, double mx, double my, int button, boolean shift) {
-            if (Settings.get().hud.has(metric)) {
+            HudConfig cfg = Settings.get().hud;
+            if (cfg.has(metric)) {
                 for (int i = 0; i < 2; i++) {
-                    float cx = x + w - 60 + i * 14;
-                    if (Theme.in(mx, my, cx - 7, y, cx + 7, y + height)) {
-                        Settings.get().hud.move(metric, i == 0 ? -1 : 1);
-                        Sounds.play("click", i == 0 ? 1.1f : 0.9f);
+                    if (!overArrow(mx, my, i)) continue;
+                    int dir = i == 0 ? -1 : 1;
+                    pressed[i] = System.nanoTime();
+                    pressed[1 - i] = 0;
+                    blocked = !cfg.move(metric, dir);
+                    if (blocked) {
+                        Hud.bump(metric, dir);
+                        Sounds.play("bump", dir < 0 ? 1.1f : 0.95f);
+                    } else {
+                        Hud.moved(metric);
+                        Sounds.play("click", dir < 0 ? 1.15f : 0.9f);
                         host.changed(this);
-                        return true;
                     }
+                    return true;
                 }
             }
             return super.clickControl(host, mx, my, button, shift);
         }
+    }
+
+    private String tipText;
+    private float tipX, tipY;
+
+    /** Подпись рядом с курсором; рисуется поверх всего в конце кадра. */
+    private void tip(String text, float cx, float y) {
+        tipText = text;
+        tipX = cx;
+        tipY = y;
+    }
+
+    private void drawTip(Canvas c) {
+        if (tipText == null) return;
+        Component t = Theme.ui(tipText);
+        float tw = Theme.width(t) * 0.85f + 12, x0 = Math.max(4, Math.min(width - tw - 4, tipX - tw / 2)), y0 = Math.max(2, tipY - 16);
+        c.front();
+        Theme.shadow(c, x0, y0, x0 + tw, y0 + 14, 5, 0x90);
+        Theme.rrect(c, x0, y0, x0 + tw, y0 + 14, 5, 0xFF3A3A3D);
+        Theme.scaled(c, t, x0 + 6, y0 + 3.4f, 0.85f, Theme.TEXT);
+        tipText = null;
     }
 
     // ---------- Host
@@ -438,7 +554,7 @@ public final class SettingsPage extends Page implements Rows.Host {
             if (hovered != null && popup == null) Sounds.play("hover");
             lastHover = hovered;
         }
-        Rows.Row hl = active != null ? active : hovered;
+        Rows.Row hl = active != null && active != sizeRow ? active : hovered;
         if (hl != null) {
             float k = Math.min(1f, dt * 20f);
             if (hlAlpha <= 0.01f) {
@@ -469,7 +585,7 @@ public final class SettingsPage extends Page implements Rows.Host {
         }
         c.fill((int) listX0, (int) listY1, (int) listX1, height, 0xF8080809);
         c.fill((int) listX0, (int) listY1, (int) listX1, (int) listY1 + 1, Theme.SEPARATOR);
-        Rows.Row info = active != null ? active : hovered;
+        Rows.Row info = active != null && active != sizeRow ? active : hovered;
         String desc = info == null || info.descKey() == null || info.descKey().isEmpty() ? "Стрелка справа от названия возвращает значение выбранного вида. ПКМ по числу — ввод с клавиатуры." : info.descKey();
         int descColor = info == null ? Theme.TEXT3 : Theme.TEXT2;
         if (info != null && info.inactive(Settings.get())) {
@@ -480,10 +596,12 @@ public final class SettingsPage extends Page implements Rows.Host {
         for (int i = 0; i < lines.size(); i++) Theme.small(c, Theme.ui(lines.get(i)), listX0 + 10, listY1 + 5 + i * 10, descColor);
         preview(c, mx, my, dt);
         if (popup != null) popup.render(c, mouseX, mouseY, dt);
+        else drawTip(c);
+        tipText = null;
     }
 
     private float tabStep() {
-        return Math.max(17, Math.min(23, (height - 66 - 74) / (float) Tab.values().length));
+        return Math.max(13, Math.min(23, (height - 66 - 94) / (float) Tab.values().length));
     }
 
     private void sidebar(Canvas c, double mx, double my, float dt) {
@@ -504,20 +622,22 @@ public final class SettingsPage extends Page implements Rows.Host {
             float h = step - 2, mid = ty + h / 2f;
             boolean hover = Theme.in(mx, my, 6, ty, sideW - 6, ty + h);
             if (hover && !sel) Theme.rrect(c, 6, ty, sideW - 6, ty + h, 8, 0x14FFFFFF);
-            Theme.rrect(c, 11, mid - 6.5f, 24, mid + 6.5f, 4, sel ? 0x40FFFFFF : t.color);
-            Theme.icon(c, t.icon, 17.5f, mid, 9, 0xFFFFFFFF);
+            float chip = Math.min(6.5f, h / 2f - 0.5f);
+            Theme.rrect(c, 17.5f - chip, mid - chip, 17.5f + chip, mid + chip, 4, sel ? 0x40FFFFFF : t.color);
+            Theme.icon(c, t.icon, 17.5f, mid, chip * 1.38f, 0xFFFFFFFF);
             Theme.fit(c, Theme.ui(t.title), 30, mid - 4, sideW - 42, sel ? 0xFFFFFFFF : Theme.TEXT, hover, time, 0);
             ty += step;
         }
         boolean hudTab = tab != Tab.HELPER && tab != Tab.REPORTS;
-        boolean overReset = hudTab && Theme.in(mx, my, 8, height - 66, sideW - 8, height - 52);
+        boolean overReset = hudTab && Theme.in(mx, my, 8, height - 88, sideW - 8, height - 74);
         resetMark = overReset;
         resetHover += ((overReset ? 1 : 0) - resetHover) * Math.min(1f, dt * 14f);
         if (hudTab) {
-            if (resetHover > 0.02f) Theme.rrect(c, 8, height - 66, sideW - 8, height - 52, 7, (int) (resetHover * 0x26) << 24 | 0xFF453A);
+            if (resetHover > 0.02f) Theme.rrect(c, 8, height - 88, sideW - 8, height - 74, 7, (int) (resetHover * 0x26) << 24 | 0xFF453A);
             Component t = Theme.ui("Сбросить вид");
-            Theme.scaled(c, t, sideW / 2f - Theme.width(t) * 0.45f, height - 63, 0.9f, Theme.RED);
+            Theme.scaled(c, t, sideW / 2f - Theme.width(t) * 0.45f, height - 85, 0.9f, Theme.RED);
         }
+        send.at(8, height - 70, sideW - 16, 18).render(c, mx, my, dt);
         check.at(8, height - 48, sideW - 16, 18).render(c, mx, my, dt);
         done.at(8, height - 26, sideW - 16, 18).render(c, mx, my, dt);
     }
@@ -529,15 +649,20 @@ public final class SettingsPage extends Page implements Rows.Host {
             info(c, x0 + 16, x1 - 16);
             return;
         }
-        Theme.small(c, Theme.ui("ПРЕДПРОСМОТР"), x0 + 14, 13, Theme.TEXT3);
-        Component hint = Theme.ui("HUD можно перетащить");
+        Theme.small(c, Theme.ui(x1 - x0 < 174 ? "РАЗМЕР HUD" : "ПРЕДПРОСМОТР"), x0 + 14, 13, Theme.TEXT3);
+        Component hint = Theme.ui(x1 - x0 > 250 ? "мышью — место, колесом — размер" : "HUD можно перетащить");
         if (x1 - x0 > 200) Theme.small(c, hint, x1 - 14 - Theme.width(hint) * 0.8f, 13, Theme.TEXT3);
+        Theme.rrect(c, x0 + 12, 23, x1 - 12, 45, 9, Theme.CARD);
+        sizeRow.x = x0 + 12;
+        sizeRow.y = 23;
+        sizeRow.w = x1 - x0 - 24;
+        sizeRow.render(c, this, new Rows.Ctx(mx, my, dt, time, Theme.in(mx, my, x0 + 12, 23, x1 - 12, 45) || active == sizeRow, false));
         // Мини-экран с пропорциями окна игры.
-        float aw = x1 - x0 - 24, ah = height - 24 - 44;
+        float aw = x1 - x0 - 24, ah = height - 24 - 70;
         pvScale = Math.min(aw / width, ah / height);
         float pw = width * pvScale, ph = height * pvScale;
         pvX = x0 + (x1 - x0 - pw) / 2f;
-        pvY = 26;
+        pvY = 52;
         sky(c, pvX, pvY, pw, ph);
         HudConfig cfg = Settings.get().hud;
         c.scissor((int) pvX, (int) pvY, (int) Math.ceil(pvX + pw), (int) Math.ceil(pvY + ph));
@@ -652,7 +777,7 @@ public final class SettingsPage extends Page implements Rows.Host {
                 }
                 ty += step;
             }
-            if (resetMark && Theme.in(mx, my, 8, height - 66, sideW - 8, height - 52)) {
+            if (resetMark && Theme.in(mx, my, 8, height - 88, sideW - 8, height - 74)) {
                 boolean visible = Settings.get().hud.visible;
                 Settings.get().hud = HudPresets.create(Settings.get().hud.base);
                 Settings.get().hud.visible = visible;
@@ -660,7 +785,7 @@ public final class SettingsPage extends Page implements Rows.Host {
                 Sounds.play("reset");
                 return true;
             }
-            return check.click(mx, my) || done.click(mx, my) || true;
+            return send.click(mx, my) || check.click(mx, my) || done.click(mx, my) || true;
         }
         if (mx < listX1) {
             if (my < listY0 || my >= listY1) return true;
@@ -679,6 +804,13 @@ public final class SettingsPage extends Page implements Rows.Host {
             return true;
         }
         if (tab != Tab.HELPER && tab != Tab.REPORTS) {
+            if (Theme.in(mx, my, sizeRow.x, sizeRow.y, sizeRow.x + sizeRow.w, sizeRow.y + sizeRow.height)) {
+                if (sizeRow.click(this, mx, my, button, shift)) {
+                    active = sizeRow;
+                    if (sizeRow.editing()) editing = sizeRow;
+                }
+                return true;
+            }
             float[] r = lastRect;
             float hx0 = pvX + r[0] * pvScale, hy0 = pvY + r[1] * pvScale, hx1 = pvX + r[2] * pvScale, hy1 = pvY + r[3] * pvScale;
             if (Theme.in(mx, my, hx0 - 3, hy0 - 3, hx1 + 3, hy1 + 3)) {
@@ -742,11 +874,25 @@ public final class SettingsPage extends Page implements Rows.Host {
     public boolean scroll(double mx, double my, double v) {
         if (popup != null && popup.contains(mx, my)) return true;
         if (mx > listX1) {
-            infoTarget -= (float) (v * 26);
+            if (tab == Tab.HELPER || tab == Tab.REPORTS) infoTarget -= (float) (v * 26);
+            else resize(v > 0 ? 1 : -1);
             return true;
         }
         scrollTarget = (float) Math.max(0, Math.min(maxScroll(), scrollTarget - v * 26));
         return true;
+    }
+
+    /** Колесо над предпросмотром меняет размер HUD. */
+    private void resize(int dir) {
+        HudConfig h = Settings.get().hud;
+        float v = Math.max(0.4f, Math.min(3f, Math.round((h.scale + dir * 0.05f) * 20) / 20f));
+        if (Math.abs(v - h.scale) < 0.001f) {
+            Sounds.play("bump");
+            return;
+        }
+        h.scale = v;
+        Sounds.play("tick", 0.8f + v * 0.25f);
+        changed(sizeRow);
     }
 
     @Override

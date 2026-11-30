@@ -85,7 +85,11 @@ public final class DiagPage extends Page {
             Helper.platform().setScreen(Screens.diagnosis(null, again));
             again.start();
         });
-        send = new Button("Отправить отчёт", Theme.GREEN, Icons.SEND, this::send);
+        send = new Button("Отправить отчёт", Theme.GREEN, Icons.SEND, () -> {
+            // Пока идут проверки, эта же кнопка отменяет отправку.
+            if (d.sendWhenDone) d.sendWhenDone = false;
+            else send();
+        });
         look = new Button("Что внутри?", 0, Icons.EYE, () -> Helper.platform().setScreen(Screens.report(Helper.platform().screen(), d)));
         settings = new Button("Настройки", 0, Icons.GEAR, () -> Helper.platform().setScreen(Screens.settings(Helper.platform().screen())));
     }
@@ -125,6 +129,16 @@ public final class DiagPage extends Page {
     @Override
     protected void draw(Canvas c, double mx, double my, float dt) {
         areas.clear();
+        if (d.sendWhenDone) {
+            if (!canReport()) {
+                d.sendWhenDone = false;
+                message = "Отчёты выключены: Настройки → Отчёты → «Отправлять»";
+                messageColor = Theme.RED;
+            } else if (d.done()) {
+                d.sendWhenDone = false;
+                send();
+            }
+        }
         appear += (1 - appear) * Math.min(1f, dt * 12f);
         scroll += (scrollTarget - scroll) * Math.min(1f, dt * 16f);
         c.fill(0, 0, width, height, 0xF20B0B0D);
@@ -433,8 +447,9 @@ public final class DiagPage extends Page {
             if (autoBox.render(c, row ? x0 + fullBox.width() + 16 : x0, row ? cy : cy + 14, rep.mode == Settings.ReportMode.AUTO, Theme.GREEN, mx, my, dt)) hint = autoBox.hint;
         }
         boolean can = !off && d.problem.kind.reportable && sent != Outbox.State.SENDING && sent != Outbox.State.SENT;
-        send.enabled = can && d.done();
-        send.label = sent == Outbox.State.SENT ? "Отправлено" : sent == Outbox.State.SENDING ? "Отправляю…" : "Отправить отчёт";
+        send.enabled = can && (d.done() || d.sendWhenDone);
+        send.color = d.sendWhenDone ? 0 : Theme.GREEN;
+        send.label = d.sendWhenDone ? "Не отправлять" : sent == Outbox.State.SENT ? "Отправлено" : sent == Outbox.State.SENDING ? "Отправляю…" : "Отправить отчёт";
         float sw = send.width(), lw = look.width(), rw = recheck.width();
         float x = x0;
         if (d.problem.kind.reportable && !off) {
@@ -445,7 +460,7 @@ public final class DiagPage extends Page {
         }
         if (x + rw < x1 - dw - 5) recheck.at(x, by, rw, 18).render(c, mx, my, dt);
         else recheck.at(-100, -100, 1, 1);
-        String note = !hint.isEmpty() ? hint : !message.isEmpty() ? message : off ? "Отчёты выключены в настройках"
+        String note = !hint.isEmpty() ? hint : d.sendWhenDone ? "Закончу проверку и отправлю " + (rep.full ? "НЕ анонимный" : "анонимный") + " отчёт." : !message.isEmpty() ? message : off ? "Отчёты выключены в настройках"
                 : !d.problem.kind.reportable ? "Отчёт не нужен: причина понятна и без него"
                 : rep.full ? "Отчёт НЕ анонимный: с ником, UUID и IP. Без чата и паролей." : "Отчёт анонимный: без ника, IP, чата и паролей.";
         List<String> l = Theme.wrap(note, (int) ((x1 - x0) / 0.8f), 1);
