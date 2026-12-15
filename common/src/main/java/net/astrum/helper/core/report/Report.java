@@ -120,6 +120,8 @@ public final class Report {
         if (ram > 0) e.addProperty("ram_gb", Math.round(ram / 1073741824.0));
         e.addProperty("gpu", s.clean(env.gpu));
         e.addProperty("gpu_version", s.clean(env.gpuVersion));
+        Map<String, Object> textures = net.astrum.helper.core.diag.Atlases.describe();
+        if (!textures.isEmpty()) e.add("textures", tree(s, textures, 0));
         e.add("options", tree(s, env.options, 0));
         Map<String, Object> settings = GameOptions.settings(env.gameDir);
         settings.putAll(GameOptions.modGraphics(env.gameDir));

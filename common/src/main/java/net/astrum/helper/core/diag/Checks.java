@@ -328,6 +328,8 @@ final class Checks {
                 .put("selected", p.selected).put("attempts", p.attempts).put("download_ms", p.downloadMs()).put("bytes", p.bytes)
                 .put("sentinels", p.sentinelTotal).put("sentinel_problems", p.sentinelProblems()).put("above", p.above.size());
         if (!p.reloadError.isEmpty()) c.put("reload_error", p.reloadError);
+        if (Atlases.max() > 0) c.put("texture_max", Atlases.max());
+        if (Atlases.shrunk() > 0) c.put("atlas_shrunk", Atlases.shrunk()).put("atlas_cap", Atlases.cap());
         switch (p.status) {
             case NONE -> {
                 if (p.serverSetting.equals("disabled")) c.set(Status.FAIL, "Выключен в настройках сервера");

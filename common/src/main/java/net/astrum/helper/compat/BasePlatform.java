@@ -449,6 +449,13 @@ public abstract class BasePlatform implements Platform {
         } catch (Throwable t) {
             e.gpu = "?";
         }
+        // Предел текстуры по словам драйвера. Игра проверяет его сама и может взять меньше — тогда пак не влезает.
+        if (net.astrum.helper.core.diag.Atlases.glMax() == 0 && e.gpuVersion.startsWith("OpenGL") && "Render thread".equals(Thread.currentThread().getName())) {
+            try {
+                net.astrum.helper.core.diag.Atlases.glMax(org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_MAX_TEXTURE_SIZE));
+            } catch (Throwable ignored) {
+            }
+        }
         try {
             //? if <26.3 {
             e.cpu = com.mojang.blaze3d.platform.GLX._getCpuInfo();

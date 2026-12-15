@@ -438,7 +438,18 @@ final class Diagnoser {
         String err = d.env.pack.reloadError;
         if (err.isEmpty() && p.error != null) err = Stacks.brief(p.error);
         String low = err.toLowerCase(Locale.ROOT);
-        boolean named = low.contains("zip") || low.contains("invalid pack metadata") || low.contains("end header") || low.contains("shader") || low.contains("font");
+        boolean atlas = low.contains("unable to fit") || low.contains("stitching") || !Atlases.failed().isEmpty();
+        boolean named = atlas || low.contains("zip") || low.contains("invalid pack metadata") || low.contains("end header") || low.contains("shader") || low.contains("font");
+        if (atlas) {
+            int max = Atlases.max();
+            add("pack_rl_atlas", Level.ERROR, 91, "Видеокарта не вмещает текстуры пака", "Игра склеивает картинки пака в одну большую текстуру, а видеокарта "
+                    + (max > 0 ? "принимает не больше " + max + "×" + max : "не приняла такую большую") + ". Поэтому пак не включился.")
+                    .step("Обновите драйвер видеокарты с сайта Intel, NVIDIA или AMD.")
+                    .step("Если в компьютере две видеокарты, запустите игру на мощной: Параметры → Система → Дисплей → Графика → javaw.exe → «Высокая производительность».")
+                    .step("Уберите свои паки высокого разрешения.", "open_packs")
+                    .step("Отправьте отчёт внизу: в нём размер, который приняла видеокарта.");
+            return;
+        }
         // Мало памяти — догадка: она уступает причине, которая прямо названа в ошибке.
         if (low.contains("outofmemory") || !named && "true".equals(data("memory", "low_heap"))) {
             add("pack_rl_memory", Level.ERROR, 90, "Игре не хватило памяти на ресурспак", "Паку Astrum с модами нужно не меньше 2–3 ГБ, а игре выдано " + gb(num(data("memory", "heap_max_mb"))) + ".")
@@ -549,6 +560,12 @@ final class Diagnoser {
         if ("true".equals(data("memory", "big_heap"))) {
             add("heap_big", Level.INFO, 28, "Игре выдано слишком много памяти", "Почти вся память компьютера отдана игре, Windows начинает подвисать.")
                     .step("Поставьте в лаунчере 4096 МБ.");
+        }
+        if (Atlases.shrunk() > 0) {
+            add("atlas_shrunk", Level.INFO, 30, "Текстуры пака уменьшены под видеокарту", "Видеокарта принимает текстуры не больше " + Atlases.max() + "×" + Atlases.max()
+                    + ", а пак в неё не помещался. Чтобы он работал, мод уменьшил " + Atlases.shrunk() + " картинок до " + Atlases.cap() + " точек — они чуть менее чёткие.")
+                    .step("Обновите драйвер видеокарты с сайта Intel, NVIDIA или AMD.")
+                    .step("Если в компьютере две видеокарты, запустите игру на мощной: Параметры → Система → Дисплей → Графика → javaw.exe → «Высокая производительность».");
         }
         if (fail("disk")) {
             add("disk", Level.ERROR, 65, "На диске почти нет места", "Игра не сможет сохранить пак, настройки и мир.")
